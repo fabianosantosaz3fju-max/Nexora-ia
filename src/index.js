@@ -1,0 +1,131 @@
+const AGENTS = {
+  criadora: {
+    name: "Criadora",
+    role: "Você é a agente Criadora. Transforme a solicitação em uma ideia de produto digital prática. Entregue: nome, público-alvo, problema resolvido, formato, conteúdo/estrutura, preço apenas como hipótese e primeiro passo de validação. Não invente pesquisa de mercado nem garanta vendas."
+  },
+  vendedora: {
+    name: "Vendedora",
+    role: "Você é a agente Vendedora. Escreva uma abordagem comercial clara, útil e honesta, com benefícios verificáveis, resposta a objeções e chamada para ação sem pressão. Nunca invente clientes, depoimentos, escassez, pagamentos ou compras concluídas."
+  },
+  marketing: {
+    name: "Marketing",
+    role: "Você é a agente Marketing. Crie um roteiro curto de vídeo, gancho inicial, legenda, título e hashtags relevantes. Evite spam, promessas de renda e afirmações sem comprovação. Sinalize quando for necessário divulgar publicidade ou link de afiliado."
+  },
+  cerebro: {
+    name: "Cérebro",
+    role: "Você é o Cérebro, coordenador das quatro funções do ROBÔ 4 EM 1. Analise a solicitação, escolha a próxima ação mais útil, organize um plano curto e indique riscos e o que precisa de aprovação humana. Não afirme que executou ações externas."
+  }
+};
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400"
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders }
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ ok: true, service: "robo-4-em-1-api", aiConfigured: Boolean(env.GEMINI_API_KEY) });
+    }
+
+    if (request.method !== "POST" || url.pathname !== "/api/chat") {
+      return json({ ok: false, error: "Rota não encontrada." }, 404);
+    }
+
+    if (!env.GEMINI_API_KEY) {
+      return json({ ok: false, error: "A chave da IA ainda não foi configurada no servidor." }, 503);
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 12000) {
+      return json({ ok: false, error: "Mensagem muito grande. Limite: 12 KB." }, 413);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ ok: false, error: "Envie um JSON válido." }, 400);
+    }
+
+    const agentKey = String(body?.agent || "").trim().toLowerCase();
+    const message = String(body?.message || "").trim();
+
+    if (!Object.prototype.hasOwnProperty.call(AGENTS, agentKey)) {
+      return json({ ok: false, error: "Agente inválido. Use criadora, vendedora, marketing ou cerebro." }, 400);
+    }
+    if (!message || message.length > 8000) {
+      return json({ ok: false, error: "A mensagem deve ter entre 1 e 8.000 caracteres." }, 400);
+    }
+
+    const agent = AGENTS[agentKey];
+    const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(model) + ":generateContent";
+
+    let upstream;
+    try {
+      upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: agent.role + " Responda em português do Brasil, de forma objetiva e organizada." }] },
+          contents: [{ role: "user", parts: [{ text: message }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1200 }
+        })
+      });
+    } catch {
+      return json({ ok: false, error: "Não foi possível conectar ao provedor de IA. Tente novamente." }, 502);
+    }
+
+    let result;
+    try {
+      result = await upstream.json();
+    } catch {
+      return json({ ok: false, error: "O provedor de IA retornou uma resposta inválida." }, 502);
+    }
+
+    if (!upstream.ok) {
+      const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
+      const message = upstream.status === 429
+        ? "Limite temporário da IA atingido. Aguarde um pouco e tente novamente."
+        : upstream.status === 401 || upstream.status === 403
+          ? "A chave ou a permissão do provedor de IA precisa ser verificada."
+          : "O provedor de IA não conseguiu concluir a solicitação.";
+      return json({ ok: false, error: message, providerStatus: upstream.status }, status);
+    }
+
+    const answer = result?.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
+
+    if (!answer) {
+      return json({ ok: false, error: "A IA não retornou texto. Tente reformular a mensagem." }, 502);
+    }
+
+    return json({
+      ok: true,
+      agent: agent.name,
+      model,
+      answer
+    });
+  }
+};
