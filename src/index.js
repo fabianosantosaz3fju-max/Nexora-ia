@@ -50,16 +50,29 @@ export default {
       return json({ ok: false, error: "A chave da IA ainda não foi configurada no servidor." }, 503);
     }
 
-    const declaredLength = Number(request.headers.get("content-length") || 0);
-    if (declaredLength > 12000) {
+    const contentType = request.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return json({ ok: false, error: "Envie os dados no formato JSON." }, 415);
+    }
+
+    let rawBody;
+    try {
+      rawBody = await request.text();
+    } catch {
+      return json({ ok: false, error: "Não foi possível ler a solicitação." }, 400);
+    }
+    if (new TextEncoder().encode(rawBody).byteLength > 12000) {
       return json({ ok: false, error: "Mensagem muito grande. Limite: 12 KB." }, 413);
     }
 
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(rawBody);
     } catch {
       return json({ ok: false, error: "Envie um JSON válido." }, 400);
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ ok: false, error: "O corpo deve ser um objeto JSON." }, 400);
     }
 
     const agentKey = String(body?.agent || "").trim().toLowerCase();
