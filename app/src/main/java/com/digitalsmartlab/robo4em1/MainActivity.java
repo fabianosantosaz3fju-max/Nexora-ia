@@ -10,6 +10,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.os.Build;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -72,7 +74,25 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
         root = column(); root.setPadding(18, 18, 18, 16); root.setBackgroundColor(bg);
         scroll.addView(root);
-        LinearLayout shell = column(); shell.setBackgroundColor(bg); shell.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout shell = column(); shell.setBackgroundColor(bg);
+        // Respeita a barra de status (horário) e a barra de navegação do Android.
+        // O conteúdo rola na área central; a navegação permanece acima dos botões do sistema.
+        shell.setOnApplyWindowInsetsListener((view, insets) -> {
+            int topInset = 0, bottomInset = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                    WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout()
+                );
+                topInset = bars.top;
+                bottomInset = bars.bottom;
+            } else {
+                topInset = insets.getSystemWindowInsetTop();
+                bottomInset = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(0, topInset, 0, bottomInset);
+            return insets;
+        });
+        shell.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav = row(); nav.setPadding(5,5,5,5); nav.setBackgroundColor(panel);
         String[] tabs = {"Início","Produto","Marketing","Vendas","Equipe"};
         for (String tab : tabs) {
