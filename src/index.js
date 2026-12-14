@@ -88,7 +88,11 @@ export default {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: agent.role + " Responda em português do Brasil, de forma objetiva e organizada." }] },
           contents: [{ role: "user", parts: [{ text: message }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1200 }
+          generationConfig: {
+            temperature: 0.7,
+            // A Criadora precisa de mais espaço para redigir o material do produto.
+            maxOutputTokens: agentKey === "criadora" ? 2400 : agentKey === "cerebro" ? 1600 : 1200
+          }
         })
       });
     } catch {
