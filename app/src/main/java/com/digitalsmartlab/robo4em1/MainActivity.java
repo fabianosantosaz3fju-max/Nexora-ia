@@ -2,6 +2,9 @@ package com.digitalsmartlab.robo4em1;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +15,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private final int bg = Color.rgb(10, 9, 17);
@@ -19,9 +23,10 @@ public class MainActivity extends Activity {
     private final int purple = Color.rgb(153, 92, 255);
     private final int white = Color.rgb(246, 243, 255);
     private final int muted = Color.rgb(184, 174, 204);
-    private LinearLayout root;
-    private LinearLayout messages;
+    private LinearLayout root, messages;
+    private EditText input;
     private String selectedAgent = "Cérebro";
+    private TextView currentAgent;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -62,64 +67,71 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
-        TextView brand = text("ROBÔ 4 EM 1", 27, white, true);
-        root.addView(brand);
+        root.addView(text("ROBÔ 4 EM 1", 27, white, true));
         root.addView(text("SEU CENTRO DE OPERAÇÕES DIGITAIS", 10, purple, true));
-        root.addView(text("Quatro assistentes. Um só aplicativo.", 14, muted, false));
+        root.addView(text("Quatro assistentes para organizar seu negócio.", 14, muted, false));
         addSpace(root, 18);
-
-        root.addView(text("SEUS 4 AGENTES", 13, muted, true));
-        addAgent("🎨  Criadora", "Produtos digitais, ideias e ofertas", "Criadora");
-        addAgent("💰  Vendedora", "Atendimento e textos comerciais", "Vendedora");
-        addAgent("📣  Marketing", "Roteiros, títulos e divulgação", "Marketing");
-        addAgent("🧠  Cérebro", "Coordena tarefas e próximos passos", "Cérebro");
+        root.addView(text("ESCOLHA UM AGENTE", 13, muted, true));
+        addAgent("🎨  Criadora", "Planeja produtos digitais e ofertas", "Criadora");
+        addAgent("💰  Vendedora", "Cria mensagens e textos de venda", "Vendedora");
+        addAgent("📣  Marketing", "Cria roteiros e conteúdo de divulgação", "Marketing");
+        addAgent("🧠  Cérebro", "Organiza tarefas e próximos passos", "Cérebro");
 
         addSpace(root, 18);
-        root.addView(text("CHAT COM O AGENTE", 16, white, true));
-        TextView current = text("Agente selecionado: " + selectedAgent, 12, purple, true);
-        current.setTag("currentAgent");
-        root.addView(current);
+        root.addView(text("ÁREA DE TRABALHO", 16, white, true));
+        currentAgent = text("Agente selecionado: " + selectedAgent, 12, purple, true);
+        root.addView(currentAgent);
         messages = column();
         messages.setPadding(12, 10, 12, 10);
         messages.setBackground(shape(panel, 18));
         root.addView(messages, new LinearLayout.LayoutParams(-1, -2));
-        addMessage("Olá! Sou o Cérebro. Escolha um agente e envie sua primeira mensagem.");
-        EditText input = new EditText(this);
+        addMessage("ROBÔ 4 EM 1: Olá! Escolha um agente, descreva o que precisa e toque em GERAR.");
+        input = new EditText(this);
         input.setSingleLine(false);
+        input.setMinLines(2);
         input.setTextColor(white);
         input.setHintTextColor(muted);
-        input.setHint("Digite sua mensagem...");
+        input.setHint("Ex.: quero criar um ebook de receitas para iniciantes");
         input.setPadding(14, 10, 14, 10);
         input.setBackground(shape(panel, 14));
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = 10;
         root.addView(input, ip);
-        Button send = button("ENVIAR MENSAGEM");
+        Button send = button("GERAR CONTEÚDO");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = 8;
         root.addView(send, sp);
         send.setOnClickListener(v -> {
             String value = input.getText().toString().trim();
-            if (value.isEmpty()) return;
-            addMessage("Você: " + value);
-            addMessage(selectedAgent + ": " + reply(value));
+            if (value.isEmpty()) {
+                Toast.makeText(this, "Escreva o que você precisa primeiro.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            addMessage("VOCÊ: " + value);
+            String answer = generate(value);
+            addMessage(selectedAgent.toUpperCase() + ":\n" + answer);
             input.setText("");
         });
+        Button copy = button("COPIAR ÚLTIMA RESPOSTA");
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = 7;
+        root.addView(copy, cp);
+        copy.setOnClickListener(v -> copyLastAnswer());
 
         addSpace(root, 22);
-        root.addView(text("CATÁLOGO DE PRODUTOS", 16, white, true));
-        root.addView(text("Valores de referência • sem checkout integrado", 11, muted, false));
+        root.addView(text("CATÁLOGO DE IDEIAS DE PRODUTOS", 16, white, true));
+        root.addView(text("Sugestões editáveis • sem checkout ou pagamento", 11, muted, false));
         String[][] products = {
-            {"Pack 100 Prompts IA", "US$ 19.99"},
-            {"Ebook Guia Renda Extra", "US$ 19.99"},
-            {"Pack 50 Templates Canva", "US$ 19.99"},
-            {"Curso Rápido TikTok", "US$ 29.99"},
-            {"Planilha Financeira Premium", "US$ 19.99"},
-            {"Pack 20 Presets Filtros", "US$ 19.99"},
-            {"Ebook 30 Receitas Lucrativas", "US$ 19.99"},
-            {"Pack Legendas Virais", "US$ 19.99"},
-            {"Comunidade VIP", "US$ 29.99"},
-            {"Serviço Edição de Vídeo", "US$ 39.99"}
+            {"Pack 100 Prompts de IA", "US$ 19.99"},
+            {"Ebook Guia de Organização Financeira", "US$ 9.99"},
+            {"Pack 50 Templates para Canva", "US$ 14.99"},
+            {"Mini-curso de Vídeos Curtos", "US$ 29.99"},
+            {"Planilha de Controle de Gastos", "US$ 9.99"},
+            {"Pack de Presets para Fotos", "US$ 12.99"},
+            {"Ebook de Receitas Econômicas", "US$ 9.99"},
+            {"Pack de Legendas para Redes Sociais", "US$ 7.99"},
+            {"Kit de Planejamento Semanal", "US$ 8.99"},
+            {"Serviço de Edição de Vídeos", "US$ 39.99"}
         };
         for (String[] p : products) {
             LinearLayout row = new LinearLayout(this);
@@ -134,7 +146,8 @@ public class MainActivity extends Activity {
             row.addView(text(p[1], 12, purple, true));
         }
         addSpace(root, 18);
-        root.addView(text("Versão 1.0 • Chat demonstrativo local", 11, muted, false));
+        root.addView(text("Ferramentas locais • funciona sem cadastro e sem internet", 11, muted, false));
+        root.addView(text("Observação: os textos são gerados por modelos locais simples, não por uma IA online.", 11, muted, false));
     }
 
     private void addAgent(String title, String subtitle, String agent) {
@@ -148,13 +161,8 @@ public class MainActivity extends Activity {
         card.addView(text(subtitle, 12, muted, false));
         card.setOnClickListener(v -> {
             selectedAgent = agent;
-            for (int i = 0; i < root.getChildCount(); i++) {
-                View child = root.getChildAt(i);
-                if (child instanceof TextView && "currentAgent".equals(child.getTag())) {
-                    ((TextView) child).setText("Agente selecionado: " + selectedAgent);
-                }
-            }
-            addMessage("Agente selecionado: " + selectedAgent);
+            currentAgent.setText("Agente selecionado: " + selectedAgent);
+            addMessage("Sistema: agente " + selectedAgent + " selecionado.");
         });
     }
 
@@ -174,17 +182,49 @@ public class MainActivity extends Activity {
         messages.addView(t);
     }
 
-    private String reply(String value) {
-        String q = value.toLowerCase();
-        if (selectedAgent.equals("Criadora"))
-            return "Vamos transformar sua ideia em um produto digital. Defina o público, o problema que resolve e a entrega principal. (Resposta demonstrativa; IA online ainda não conectada.)";
-        if (selectedAgent.equals("Vendedora"))
-            return "Posso ajudar com uma abordagem comercial clara: apresente o benefício real, explique o que está incluído e convide a pessoa a conhecer a oferta. (Demonstração local.)";
-        if (selectedAgent.equals("Marketing"))
-            return "Sugestão: crie um vídeo curto com gancho inicial, uma dica prática e uma chamada para ação honesta. (Demonstração local.)";
-        if (q.contains("produto") || q.contains("vender"))
-            return "Comece escolhendo um produto do catálogo, descreva para quem ele serve e prepare uma oferta simples. (Demonstração local.)";
-        return "Entendi. Posso ajudar a organizar isso em uma próxima ação simples. Conte um pouco mais sobre o resultado que deseja. (Chat demonstrativo local; IA online ainda não conectada.)";
+    private String generate(String subject) {
+        String topic = subject.trim();
+        if (selectedAgent.equals("Criadora")) {
+            return "IDEIA DE PRODUTO\n" +
+                "Tema: " + topic + "\n\n" +
+                "Público: pessoas que precisam de uma solução prática relacionada a esse tema.\n" +
+                "Formato sugerido: ebook curto acompanhado de checklist ou modelo editável.\n" +
+                "Promessa: ajudar o comprador a dar os primeiros passos com orientações claras, sem prometer resultados garantidos.\n" +
+                "Estrutura: 1) introdução; 2) passo a passo; 3) exemplos; 4) checklist final.\n" +
+                "Preço inicial para testar: US$ 7 a US$ 19.\n" +
+                "Próxima ação: validar o interesse do público antes de produzir o material completo.";
+        }
+        if (selectedAgent.equals("Vendedora")) {
+            return "MENSAGEM DE VENDA\n" +
+                "Você está procurando uma maneira prática de resolver: " + topic + "?\n\n" +
+                "Preparei uma solução com orientações diretas, exemplos e materiais de apoio para facilitar sua jornada. Você pode conhecer o conteúdo, avaliar se ele atende à sua necessidade e decidir sem compromisso.\n\n" +
+                "Antes de publicar: informe exatamente o que está incluído, o preço real, as condições e como o cliente receberá o produto. Não anuncie resultados garantidos nem pagamentos que não foram confirmados.";
+        }
+        if (selectedAgent.equals("Marketing")) {
+            return "ROTEIRO DE VÍDEO CURTO (30 SEGUNDOS)\n" +
+                "Gancho (0–5s): Você quer entender melhor " + topic + "?\n" +
+                "Dica (5–18s): apresente uma orientação simples e útil sobre o assunto, com um exemplo real.\n" +
+                "Contexto (18–25s): explique como um guia ou material pode ajudar a organizar os próximos passos.\n" +
+                "Chamada (25–30s): Salve este vídeo e confira os detalhes no perfil.\n\n" +
+                "LEGENDA: Um passo de cada vez. Comece aprendendo o básico sobre " + topic + " e escolha uma ação prática para hoje.\n" +
+                "HASHTAGS: #dicas #aprendizado #produtividade #empreendedorismo";
+        }
+        return "PLANO DE AÇÃO\n" +
+            "Objetivo informado: " + topic + "\n\n" +
+            "1. Defina o resultado que deseja alcançar.\n" +
+            "2. Divida o objetivo em uma tarefa pequena e executável.\n" +
+            "3. Reúna apenas os recursos necessários para essa tarefa.\n" +
+            "4. Execute uma primeira versão simples.\n" +
+            "5. Confira o resultado e corrija o que não funcionou.\n\n" +
+            "PRIORIDADE AGORA: escolha a primeira tarefa que pode ser concluída hoje. Evite começar várias coisas ao mesmo tempo.";
+    }
+
+    private void copyLastAnswer() {
+        if (messages.getChildCount() < 2) return;
+        TextView last = (TextView) messages.getChildAt(messages.getChildCount() - 1);
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("Resposta ROBÔ 4 EM 1", last.getText()));
+        Toast.makeText(this, "Resposta copiada.", Toast.LENGTH_SHORT).show();
     }
 
     private void addSpace(LinearLayout parent, int height) {
