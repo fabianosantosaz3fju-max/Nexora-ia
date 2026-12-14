@@ -5,9 +5,13 @@ import android.os.Bundle;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -24,6 +28,7 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +37,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String BACKEND_URL = "https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/api/chat";
+    private static final int REQUEST_CREATE_PDF = 7101;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final int bg = Color.rgb(10, 9, 17), panel = Color.rgb(25, 20, 39);
     private final int purple = Color.rgb(153, 92, 255), white = Color.rgb(246, 243, 255);
@@ -165,10 +171,80 @@ public class MainActivity extends Activity {
         workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
         space(root,12);
+        Button exportPdf = button("📄  EXPORTAR PROJETO EM PDF");
+        exportPdf.setEnabled(!savedWorkflowLog.isEmpty());
+        space(root,10); root.addView(exportPdf,new LinearLayout.LayoutParams(-1,54));
+        exportPdf.setOnClickListener(v -> createPdfExport());
         root.addView(text("O que a operação prepara",14,white,true));
         root.addView(text("• Conceito e público do produto\n• Estrutura e conteúdo inicial\n• Oferta e preço sugerido para validação\n• Roteiro, legenda e plano de divulgação\n• Próximas ações e itens que precisam da sua aprovação",12,muted,false));
         if (workflowRunning) launch.setEnabled(false);
     }
+    private void createPdfExport() {
+        if (savedWorkflowLog == null || savedWorkflowLog.trim().isEmpty()) {
+            Toast.makeText(this, "Ainda não existe um projeto para exportar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/pdf");
+        intent.putExtra(Intent.EXTRA_TITLE, "Projeto_Robo_4_em_1.pdf");
+        startActivityForResult(intent, REQUEST_CREATE_PDF);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_CREATE_PDF || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri destination = data.getData();
+        PdfDocument document = new PdfDocument();
+        try {
+            final int pageWidth = 595, pageHeight = 842, margin = 40;
+            Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+            body.setColor(Color.rgb(35, 30, 45)); body.setTextSize(10f);
+            ArrayList<String> lines = new ArrayList<>();
+            String[] paragraphs = savedWorkflowLog.split("\\n", -1);
+            for (String paragraph : paragraphs) {
+                String remaining = paragraph;
+                if (remaining.isEmpty()) { lines.add(""); continue; }
+                while (!remaining.isEmpty()) {
+                    int count = body.breakText(remaining, true, pageWidth - margin * 2, null);
+                    if (count <= 0) count = 1;
+                    lines.add(remaining.substring(0, count));
+                    remaining = remaining.substring(count).trim();
+                }
+            }
+            int linesPerPage = 48;
+            int pageNumber = 1;
+            for (int start = 0; start < lines.size(); start += linesPerPage) {
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create();
+                PdfDocument.Page page = document.startPage(info);
+                android.graphics.Canvas canvas = page.getCanvas();
+                Paint title = new Paint(Paint.ANTI_ALIAS_FLAG);
+                title.setColor(Color.rgb(120, 65, 210)); title.setTextSize(17f); title.setTypeface(Typeface.DEFAULT_BOLD);
+                canvas.drawText("ROBÔ 4 EM 1 — PROJETO DIGITAL", margin, 38, title);
+                Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
+                small.setColor(Color.GRAY); small.setTextSize(8f);
+                canvas.drawText("Documento gerado pelo aplicativo", margin, 53, small);
+                float y = 78;
+                int end = Math.min(start + linesPerPage, lines.size());
+                for (int i = start; i < end; i++) {
+                    canvas.drawText(lines.get(i), margin, y, body);
+                    y += 14;
+                }
+                document.finishPage(page);
+                pageNumber++;
+            }
+            try (OutputStream output = getContentResolver().openOutputStream(destination)) {
+                if (output == null) throw new Exception("Não foi possível abrir o destino escolhido.");
+                document.writeTo(output);
+            }
+            Toast.makeText(this, "PDF criado e salvo no local escolhido.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Erro ao criar PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } finally {
+            document.close();
+        }
+    }
+
     private void buildMarketing() {
         heading("Marketing","Crie materiais para divulgar um produto já definido.");
         chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); root.addView(chatInput);
