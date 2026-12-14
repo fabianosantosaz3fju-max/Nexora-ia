@@ -179,10 +179,26 @@ public class MainActivity extends Activity {
         exportPdfButton.setEnabled(!savedWorkflowLog.isEmpty());
         space(root,10); root.addView(exportPdfButton,new LinearLayout.LayoutParams(-1,54));
         exportPdfButton.setOnClickListener(v -> createPdfExport());
+        Button shareProjectButton = button("COMPARTILHAR PROJETO");
+        shareProjectButton.setEnabled(!savedWorkflowLog.isEmpty());
+        space(root, 8); root.addView(shareProjectButton, new LinearLayout.LayoutParams(-1, 50));
+        shareProjectButton.setOnClickListener(v -> shareCurrentProject());
         root.addView(text("O que a operação prepara",14,white,true));
         root.addView(text("• Conceito e público do produto\n• Estrutura e conteúdo inicial\n• Oferta e preço sugerido para validação\n• Roteiro, legenda e plano de divulgação\n• Próximas ações e itens que precisam da sua aprovação",12,muted,false));
         if (workflowRunning) launch.setEnabled(false);
     }
+    private void shareCurrentProject() {
+        if (savedWorkflowLog == null || savedWorkflowLog.trim().isEmpty()) {
+            Toast.makeText(this, "Ainda não existe conteúdo para compartilhar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_SUBJECT, savedTopic.isEmpty() ? "Projeto digital" : savedTopic);
+        share.putExtra(Intent.EXTRA_TEXT, "PROJETO: " + savedTopic + "\\n\\n" + savedWorkflowLog);
+        startActivity(Intent.createChooser(share, "Compartilhar projeto"));
+    }
+
     private void createPdfExport() {
         if (savedWorkflowLog == null || savedWorkflowLog.trim().isEmpty()) {
             Toast.makeText(this, "Ainda não existe um projeto para exportar.", Toast.LENGTH_SHORT).show();
