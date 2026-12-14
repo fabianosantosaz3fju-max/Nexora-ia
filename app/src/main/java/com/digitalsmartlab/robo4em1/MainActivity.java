@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -42,11 +43,18 @@ public class MainActivity extends Activity {
     private String lastAnswer = "";
     private boolean workflowRunning = false;
     private String currentPage = "Início";
+    private SharedPreferences projectPrefs;
+    private String savedTopic = "";
+    private String savedWorkflowLog = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
+        projectPrefs = getSharedPreferences("robo4em1_projects", MODE_PRIVATE);
+        savedTopic = projectPrefs.getString("saved_topic", "");
+        savedWorkflowLog = projectPrefs.getString("saved_workflow_log", "");
+        lastAnswer = projectPrefs.getString("last_answer", savedWorkflowLog);
         showPage("Início");
     }
 
@@ -145,15 +153,16 @@ public class MainActivity extends Activity {
         heading("Fábrica de produtos","As quatro IAs trabalham em sequência para desenvolver uma primeira versão do produto.");
         root.addView(text("Qual produto você quer criar?",13,white,true));
         productInput = edit("Ex.: ebook de receitas econômicas para iniciantes",3);
+        productInput.setText(savedTopic);
         root.addView(productInput,new LinearLayout.LayoutParams(-1,-2));
         space(root,10);
         Button launch = button("▶  LIGAR AS IAs E CRIAR PRODUTO");
         root.addView(launch,new LinearLayout.LayoutParams(-1,58));
         launch.setOnClickListener(v -> startWorkflow(launch));
         space(root,14);
-        workflowStatus = text(workflowRunning ? "Operação em andamento..." : "Aguardando sua solicitação.",13,green,true);
+        workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);
         root.addView(workflowStatus);
-        workflowLog = text("Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui.",12,white,false);
+        workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
         space(root,12);
         root.addView(text("O que a operação prepara",14,white,true));
@@ -197,14 +206,16 @@ public class MainActivity extends Activity {
             try { answer = requestAgent(agentKeyFor(agent),prompt); }
             catch(Exception e) { answer = "Não foi possível concluir. Verifique a conexão e tente novamente."; }
             final String value=answer;
-            runOnUiThread(() -> { output.setText(value); lastAnswer=value; run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
+            runOnUiThread(() -> { output.setText(value); lastAnswer=value; projectPrefs.edit().putString("last_answer",value).apply(); run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
         });
     }
     private void startWorkflow(Button launch) {
         if (workflowRunning) return;
         String topic = productInput.getText().toString().trim();
         if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
-        workflowRunning=true; launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
+        workflowRunning=true; savedTopic=topic; savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
+        projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
+        launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
         workflowStatus.setText("Iniciando equipe...");
         workflowLog.setText("Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...");
         network.execute(() -> {
@@ -219,12 +230,15 @@ public class MainActivity extends Activity {
             boolean ok=true;
             for (String[] step:steps) {
                 final String name=step[0];
-                runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(log.toString()+"\n⏳ "+name+" está trabalhando..."); });
+                final String progressLog=log.toString()+"\n⏳ "+name+" está trabalhando...";
+                projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
+                runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(progressLog); });
                 try {
                     String answer=requestAgent(agentKeyFor(name),step[1] + "\n\nCONTEXTO ACUMULADO DA OPERAÇÃO:\n"+context);
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
+                    projectPrefs.edit().putString("saved_workflow_log",snapshot).apply();
                     runOnUiThread(() -> workflowLog.setText(snapshot));
                 } catch(Exception e) {
                     ok=false; log.append("\nFalha na etapa ").append(name).append(": ").append(e.getMessage());
@@ -232,6 +246,7 @@ public class MainActivity extends Activity {
                 }
             }
             final String finalLog=log.toString(); final boolean completed=ok;
+            projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).apply();
             runOnUiThread(() -> {
                 workflowLog.setText(finalLog);
                 workflowStatus.setText(completed?"Operação concluída. Revise o material antes de publicar.":"Operação interrompida. Confira a mensagem e tente novamente.");
