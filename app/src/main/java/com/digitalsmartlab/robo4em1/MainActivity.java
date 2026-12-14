@@ -30,272 +30,219 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final String BACKEND_URL = "https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/api/chat";
     private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private final int bg = Color.rgb(10, 9, 17);
-    private final int panel = Color.rgb(25, 20, 39);
-    private final int purple = Color.rgb(153, 92, 255);
-    private final int white = Color.rgb(246, 243, 255);
-    private final int muted = Color.rgb(184, 174, 204);
-    private LinearLayout root, messages;
-    private EditText input;
+    private final int bg = Color.rgb(10, 9, 17), panel = Color.rgb(25, 20, 39);
+    private final int purple = Color.rgb(153, 92, 255), white = Color.rgb(246, 243, 255);
+    private final int muted = Color.rgb(184, 174, 204), green = Color.rgb(90, 220, 160);
+    private LinearLayout root, content, logBox;
+    private EditText productInput, chatInput;
+    private TextView workflowStatus, workflowLog, chatMessages, pageTitle;
     private String selectedAgent = "Cérebro";
-    private TextView currentAgent;
+    private String lastAnswer = "";
+    private boolean workflowRunning = false;
+    private String currentPage = "Início";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
-        buildScreen();
+        showPage("Início");
     }
 
     private GradientDrawable shape(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radius);
-        return d;
+        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
     }
-
     private TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        t.setPadding(0, 5, 0, 5);
-        return t;
+        t.setPadding(0, 5, 0, 5); return t;
     }
-
-    private LinearLayout column() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        return l;
-    }
-
-    private void buildScreen() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        root = column();
-        root.setPadding(20, 22, 20, 28);
-        root.setBackgroundColor(bg);
-        scroll.addView(root);
-        setContentView(scroll);
-
-        root.addView(text("ROBÔ 4 EM 1", 27, white, true));
-        root.addView(text("SEU CENTRO DE OPERAÇÕES DIGITAIS", 10, purple, true));
-        root.addView(text("Quatro assistentes para organizar seu negócio.", 14, muted, false));
-        addSpace(root, 18);
-        root.addView(text("ESCOLHA UM AGENTE", 13, muted, true));
-        addAgent("🎨  Criadora", "Planeja produtos digitais e ofertas", "Criadora");
-        addAgent("💰  Vendedora", "Cria mensagens e textos de venda", "Vendedora");
-        addAgent("📣  Marketing", "Cria roteiros e conteúdo de divulgação", "Marketing");
-        addAgent("🧠  Cérebro", "Organiza tarefas e próximos passos", "Cérebro");
-
-        addSpace(root, 18);
-        root.addView(text("ÁREA DE TRABALHO", 16, white, true));
-        currentAgent = text("Agente selecionado: " + selectedAgent, 12, purple, true);
-        root.addView(currentAgent);
-        messages = column();
-        messages.setPadding(12, 10, 12, 10);
-        messages.setBackground(shape(panel, 18));
-        root.addView(messages, new LinearLayout.LayoutParams(-1, -2));
-        addMessage("ROBÔ 4 EM 1: Olá! Escolha um agente, descreva o que precisa e toque em GERAR.");
-        input = new EditText(this);
-        input.setSingleLine(false);
-        input.setMinLines(2);
-        input.setTextColor(white);
-        input.setHintTextColor(muted);
-        input.setHint("Ex.: quero criar um ebook de receitas para iniciantes");
-        input.setPadding(14, 10, 14, 10);
-        input.setBackground(shape(panel, 14));
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
-        ip.topMargin = 10;
-        root.addView(input, ip);
-        Button send = button("GERAR CONTEÚDO");
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = 8;
-        root.addView(send, sp);
-        send.setOnClickListener(v -> {
-            String value = input.getText().toString().trim();
-            if (value.isEmpty()) {
-                Toast.makeText(this, "Escreva o que você precisa primeiro.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            addMessage("VOCÊ: " + value);
-            if (BACKEND_URL.contains("CONFIGURE-WORKER-URL")) {
-                addMessage("Sistema: publique o servidor na nuvem e configure a URL para ativar a IA.");
-                return;
-            }
-            input.setText("");
-            send.setEnabled(false);
-            send.setText("Consultando a IA...");
-            sendToCloud(value, send);
-        });
-        Button copy = button("COPIAR ÚLTIMA RESPOSTA");
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.topMargin = 7;
-        root.addView(copy, cp);
-        copy.setOnClickListener(v -> copyLastAnswer());
-
-        addSpace(root, 22);
-        root.addView(text("CATÁLOGO DE IDEIAS DE PRODUTOS", 16, white, true));
-        root.addView(text("Sugestões editáveis • sem checkout ou pagamento", 11, muted, false));
-        String[][] products = {
-            {"Pack 100 Prompts de IA", "US$ 19.99"},
-            {"Ebook Guia de Organização Financeira", "US$ 9.99"},
-            {"Pack 50 Templates para Canva", "US$ 14.99"},
-            {"Mini-curso de Vídeos Curtos", "US$ 29.99"},
-            {"Planilha de Controle de Gastos", "US$ 9.99"},
-            {"Pack de Presets para Fotos", "US$ 12.99"},
-            {"Ebook de Receitas Econômicas", "US$ 9.99"},
-            {"Pack de Legendas para Redes Sociais", "US$ 7.99"},
-            {"Kit de Planejamento Semanal", "US$ 8.99"},
-            {"Serviço de Edição de Vídeos", "US$ 39.99"}
-        };
-        for (String[] p : products) {
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(13, 12, 13, 12);
-            row.setBackground(shape(panel, 13));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.topMargin = 7;
-            root.addView(row, rp);
-            TextView name = text(p[0], 13, white, true);
-            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-            row.addView(text(p[1], 12, purple, true));
-        }
-        addSpace(root, 18);
-        root.addView(text("IA conectada pela nuvem • requer servidor publicado e chave configurada.", 11, muted, false));
-    }
-
-    private void addAgent(String title, String subtitle, String agent) {
-        LinearLayout card = column();
-        card.setPadding(14, 11, 14, 11);
-        card.setBackground(shape(panel, 14));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = 8;
-        root.addView(card, p);
-        card.addView(text(title, 15, white, true));
-        card.addView(text(subtitle, 12, muted, false));
-        card.setOnClickListener(v -> {
-            selectedAgent = agent;
-            currentAgent.setText("Agente selecionado: " + selectedAgent);
-            addMessage("Sistema: agente " + selectedAgent + " selecionado.");
-        });
-    }
-
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
+    private void space(LinearLayout parent, int h) { View v = new View(this); parent.addView(v, new LinearLayout.LayoutParams(1,h)); }
     private Button button(String label) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setAllCaps(false);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        b.setBackground(shape(purple, 14));
-        return b;
+        Button b = new Button(this); b.setText(label); b.setTextColor(Color.WHITE); b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setBackground(shape(purple, 14)); return b;
     }
-
-    private void addMessage(String value) {
-        TextView t = text(value, 13, white, false);
-        t.setPadding(4, 7, 4, 7);
-        messages.addView(t);
+    private EditText edit(String hint, int lines) {
+        EditText e = new EditText(this); e.setHint(hint); e.setTextColor(white); e.setHintTextColor(muted);
+        e.setMinLines(lines); e.setSingleLine(lines == 1); e.setPadding(14, 10, 14, 10); e.setBackground(shape(panel, 14)); return e;
     }
-
-    private String agentKey() {
-        if (selectedAgent.equals("Criadora")) return "criadora";
-        if (selectedAgent.equals("Vendedora")) return "vendedora";
-        if (selectedAgent.equals("Marketing")) return "marketing";
-        return "cerebro";
+    private void showPage(String page) {
+        currentPage = page;
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+        root = column(); root.setPadding(18, 18, 18, 16); root.setBackgroundColor(bg);
+        scroll.addView(root);
+        LinearLayout shell = column(); shell.setBackgroundColor(bg); shell.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav = row(); nav.setPadding(5,5,5,5); nav.setBackgroundColor(panel);
+        String[] tabs = {"Início","Produto","Marketing","Vendas","Equipe"};
+        for (String tab : tabs) {
+            Button b = new Button(this); b.setText(tab); b.setAllCaps(false); b.setTextSize(10);
+            b.setTextColor(page.equals(tab) ? white : muted); b.setBackgroundColor(Color.TRANSPARENT);
+            nav.addView(b,new LinearLayout.LayoutParams(0,52,1)); b.setOnClickListener(v -> showPage(tab));
+        }
+        shell.addView(nav,new LinearLayout.LayoutParams(-1,-2)); setContentView(shell);
+        root.addView(text("ROBÔ 4 EM 1",25,white,true));
+        root.addView(text("CENTRO DE OPERAÇÕES DIGITAIS",10,purple,true));
+        space(root,10);
+        if (page.equals("Início")) buildHome();
+        else if (page.equals("Produto")) buildProduct();
+        else if (page.equals("Marketing")) buildMarketing();
+        else if (page.equals("Vendas")) buildSales();
+        else buildTeam();
     }
-
-    private void sendToCloud(String message, Button send) {
+    private void heading(String title, String subtitle) {
+        root.addView(text(title,21,white,true));
+        root.addView(text(subtitle,13,muted,false));
+        space(root,12);
+    }
+    private void buildHome() {
+        heading("Painel de controle","Acompanhe as quatro IAs e inicie uma operação completa.");
+        LinearLayout status = column(); status.setPadding(15,14,15,14); status.setBackground(shape(panel,16));
+        status.addView(text("EQUIPE DE INTELIGÊNCIA ARTIFICIAL",12,purple,true));
+        status.addView(text("Criadora  •  Vendedora  •  Marketing  •  Cérebro",14,white,true));
+        status.addView(text("API conectada no teste anterior. A execução depende da internet.",11,muted,false));
+        root.addView(status);
+        space(root,14);
+        Button start = button(workflowRunning ? "OPERAÇÃO EM ANDAMENTO..." : "▶  LIGAR AS IAs");
+        start.setTextSize(17); root.addView(start,new LinearLayout.LayoutParams(-1,60));
+        start.setOnClickListener(v -> showPage("Produto"));
+        space(root,10);
+        root.addView(text("O botão abre a criação do produto. Informe o tema e inicie a operação para ver cada agente trabalhar.",12,muted,false));
+        space(root,18);
+        root.addView(text("ATALHOS",15,white,true));
+        addShortcut("📦  Criar produto digital","Ideia, estrutura e conteúdo", "Produto");
+        addShortcut("📣  Preparar divulgação","Roteiros, legendas e campanha","Marketing");
+        addShortcut("💬  Preparar vendas","Oferta e atendimento honesto","Vendas");
+        addShortcut("🤖  Ver equipe de IAs","Funções e andamento","Equipe");
+        if (!lastAnswer.isEmpty()) { space(root,15); root.addView(text("ÚLTIMO RESULTADO",14,purple,true)); root.addView(text(lastAnswer,12,white,false)); }
+    }
+    private void addShortcut(String title, String sub, String page) {
+        LinearLayout c = column(); c.setPadding(13,10,13,10); c.setBackground(shape(panel,13));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.topMargin=7; root.addView(c,p);
+        c.addView(text(title,14,white,true)); c.addView(text(sub,11,muted,false)); c.setOnClickListener(v -> showPage(page));
+    }
+    private void buildProduct() {
+        heading("Fábrica de produtos","As quatro IAs trabalham em sequência para desenvolver uma primeira versão do produto.");
+        root.addView(text("Qual produto você quer criar?",13,white,true));
+        productInput = edit("Ex.: ebook de receitas econômicas para iniciantes",3);
+        root.addView(productInput,new LinearLayout.LayoutParams(-1,-2));
+        space(root,10);
+        Button launch = button("▶  LIGAR AS IAs E CRIAR PRODUTO");
+        root.addView(launch,new LinearLayout.LayoutParams(-1,58));
+        launch.setOnClickListener(v -> startWorkflow(launch));
+        space(root,14);
+        workflowStatus = text(workflowRunning ? "Operação em andamento..." : "Aguardando sua solicitação.",13,green,true);
+        root.addView(workflowStatus);
+        workflowLog = text("Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui.",12,white,false);
+        workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
+        space(root,12);
+        root.addView(text("O que a operação prepara",14,white,true));
+        root.addView(text("• Conceito e público do produto\n• Estrutura e conteúdo inicial\n• Oferta e preço sugerido para validação\n• Roteiro, legenda e plano de divulgação\n• Próximas ações e itens que precisam da sua aprovação",12,muted,false));
+        if (workflowRunning) launch.setEnabled(false);
+    }
+    private void buildMarketing() {
+        heading("Marketing","Crie materiais para divulgar um produto já definido.");
+        chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); root.addView(chatInput);
+        Button run = button("GERAR PLANO DE MARKETING"); space(root,8); root.addView(run);
+        TextView result = text("O resultado aparecerá aqui.",12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        run.setOnClickListener(v -> runSingle("Marketing",chatInput.getText().toString(),run,result));
+    }
+    private void buildSales() {
+        heading("Central de vendas","Prepare ofertas e atendimento. Publicação e recebimento de pagamentos ainda exigem plataformas externas.");
+        chatInput = edit("Descreva o produto, preço e o que está incluído...",3); root.addView(chatInput);
+        Button run = button("PREPARAR OFERTA DE VENDA"); space(root,8); root.addView(run);
+        TextView result = text("A oferta aparecerá aqui.",12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
+    }
+    private void buildTeam() {
+        heading("Equipe de IAs","Cada agente tem uma responsabilidade dentro da operação.");
+        addAgentCard("🎨 Criadora","Desenvolve conceito, público, estrutura e conteúdo inicial.");
+        addAgentCard("💰 Vendedora","Prepara oferta, argumentos, atendimento e chamadas para ação.");
+        addAgentCard("📣 Marketing","Produz roteiros, títulos, legendas e plano de divulgação.");
+        addAgentCard("🧠 Cérebro","Coordena a sequência, identifica pendências e recomenda prioridades.");
+        space(root,14);
+        root.addView(text("Acompanhamento",14,purple,true));
+        root.addView(text("Na tela Produto, o registro de cada etapa aparece enquanto a operação é executada.",12,muted,false));
+    }
+    private void addAgentCard(String name,String desc) {
+        LinearLayout c=column(); c.setPadding(14,12,14,12); c.setBackground(shape(panel,14));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=7; root.addView(c,p);
+        c.addView(text(name,15,white,true)); c.addView(text(desc,12,muted,false));
+    }
+    private void runSingle(String agent, String prompt, Button run, TextView output) {
+        if (prompt.trim().isEmpty()) { Toast.makeText(this,"Descreva o que precisa primeiro.",Toast.LENGTH_SHORT).show(); return; }
+        run.setEnabled(false); run.setText("TRABALHANDO...");
         network.execute(() -> {
-            HttpURLConnection connection = null;
-            String result;
-            try {
-                connection = (HttpURLConnection) new URL(BACKEND_URL).openConnection();
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(45000);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                JSONObject payload = new JSONObject();
-                payload.put("agent", agentKey());
-                payload.put("message", message);
-                try (OutputStream out = connection.getOutputStream()) { out.write(payload.toString().getBytes(StandardCharsets.UTF_8)); }
-                int status = connection.getResponseCode();
-                InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
-                StringBuilder raw = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) raw.append(line);
+            String answer;
+            try { answer = requestAgent(agentKeyFor(agent),prompt); }
+            catch(Exception e) { answer = "Não foi possível concluir. Verifique a conexão e tente novamente."; }
+            final String value=answer;
+            runOnUiThread(() -> { output.setText(value); lastAnswer=value; run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
+        });
+    }
+    private void startWorkflow(Button launch) {
+        if (workflowRunning) return;
+        String topic = productInput.getText().toString().trim();
+        if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
+        workflowRunning=true; launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
+        workflowStatus.setText("Iniciando equipe...");
+        workflowLog.setText("Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...");
+        network.execute(() -> {
+            StringBuilder log=new StringBuilder("PROJETO: ").append(topic).append("\n\n");
+            String context=topic;
+            String[][] steps = {
+                {"Criadora","Desenvolva o produto digital solicitado: "+topic+". Entregue nome, público-alvo, problema, promessa realista, formato, sumário detalhado, conteúdo inicial utilizável e preço apenas como hipótese. Não invente pesquisa."},
+                {"Vendedora","Com base neste projeto desenvolvido pela Criadora, prepare uma oferta honesta: "+context+". Inclua descrição, benefícios verificáveis, o que está incluído, objeções e chamada para ação. Não invente depoimentos, clientes, pagamentos ou vendas."},
+                {"Marketing","Com base neste projeto e oferta: "+context+". Crie um roteiro de vídeo de 30 segundos, título, legenda, hashtags e calendário inicial de 3 publicações. Não afirme que criou um arquivo de vídeo."},
+                {"Cérebro","Coordene e revise este pacote de produto, oferta e marketing: "+context+". Faça uma revisão crítica, liste lacunas, próximos passos em ordem e o que precisa de aprovação humana. Não afirme publicação ou venda concluída."}
+            };
+            boolean ok=true;
+            for (String[] step:steps) {
+                final String name=step[0];
+                runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(log.toString()+"\n⏳ "+name+" está trabalhando..."); });
+                try {
+                    String answer=requestAgent(agentKeyFor(name),step[1] + "\n\nCONTEXTO ACUMULADO DA OPERAÇÃO:\n"+context);
+                    log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
+                    context += "\n\nRESULTADO "+name+":\n"+answer;
+                    final String snapshot=log.toString();
+                    runOnUiThread(() -> workflowLog.setText(snapshot));
+                } catch(Exception e) {
+                    ok=false; log.append("\nFalha na etapa ").append(name).append(": ").append(e.getMessage());
+                    break;
                 }
-                JSONObject data = new JSONObject(raw.toString());
-                if (data.optBoolean("ok")) result = data.optString("answer", "A IA não retornou texto.");
-                else result = data.optString("error", "Falha ao consultar a IA.") + " (HTTP " + status + ")";
-            } catch (Exception e) {
-                result = "Não foi possível conectar ao servidor. Verifique a internet e a URL configurada.";
-            } finally {
-                if (connection != null) connection.disconnect();
             }
-            final String answer = result;
+            final String finalLog=log.toString(); final boolean completed=ok;
             runOnUiThread(() -> {
-                addMessage(selectedAgent.toUpperCase() + ":\n" + answer);
-                send.setEnabled(true);
-                send.setText("GERAR CONTEÚDO");
+                workflowLog.setText(finalLog);
+                workflowStatus.setText(completed?"Operação concluída. Revise o material antes de publicar.":"Operação interrompida. Confira a mensagem e tente novamente.");
+                workflowStatus.setTextColor(completed?green:Color.rgb(255,150,130));
+                workflowRunning=false; launch.setEnabled(true); launch.setText("▶  LIGAR AS IAs E CRIAR PRODUTO");
+                lastAnswer=finalLog;
             });
         });
     }
-
-    @Override protected void onDestroy() {
-        network.shutdownNow();
-        super.onDestroy();
+    private String agentKeyFor(String agent) {
+        if(agent.equals("Criadora")) return "criadora";
+        if(agent.equals("Vendedora")) return "vendedora";
+        if(agent.equals("Marketing")) return "marketing";
+        return "cerebro";
     }
-
-    private String generate(String subject) {
-        String topic = subject.trim();
-        if (selectedAgent.equals("Criadora")) {
-            return "IDEIA DE PRODUTO\n" +
-                "Tema: " + topic + "\n\n" +
-                "Público: pessoas que precisam de uma solução prática relacionada a esse tema.\n" +
-                "Formato sugerido: ebook curto acompanhado de checklist ou modelo editável.\n" +
-                "Promessa: ajudar o comprador a dar os primeiros passos com orientações claras, sem prometer resultados garantidos.\n" +
-                "Estrutura: 1) introdução; 2) passo a passo; 3) exemplos; 4) checklist final.\n" +
-                "Preço inicial para testar: US$ 7 a US$ 19.\n" +
-                "Próxima ação: validar o interesse do público antes de produzir o material completo.";
-        }
-        if (selectedAgent.equals("Vendedora")) {
-            return "MENSAGEM DE VENDA\n" +
-                "Você está procurando uma maneira prática de resolver: " + topic + "?\n\n" +
-                "Preparei uma solução com orientações diretas, exemplos e materiais de apoio para facilitar sua jornada. Você pode conhecer o conteúdo, avaliar se ele atende à sua necessidade e decidir sem compromisso.\n\n" +
-                "Antes de publicar: informe exatamente o que está incluído, o preço real, as condições e como o cliente receberá o produto. Não anuncie resultados garantidos nem pagamentos que não foram confirmados.";
-        }
-        if (selectedAgent.equals("Marketing")) {
-            return "ROTEIRO DE VÍDEO CURTO (30 SEGUNDOS)\n" +
-                "Gancho (0–5s): Você quer entender melhor " + topic + "?\n" +
-                "Dica (5–18s): apresente uma orientação simples e útil sobre o assunto, com um exemplo real.\n" +
-                "Contexto (18–25s): explique como um guia ou material pode ajudar a organizar os próximos passos.\n" +
-                "Chamada (25–30s): Salve este vídeo e confira os detalhes no perfil.\n\n" +
-                "LEGENDA: Um passo de cada vez. Comece aprendendo o básico sobre " + topic + " e escolha uma ação prática para hoje.\n" +
-                "HASHTAGS: #dicas #aprendizado #produtividade #empreendedorismo";
-        }
-        return "PLANO DE AÇÃO\n" +
-            "Objetivo informado: " + topic + "\n\n" +
-            "1. Defina o resultado que deseja alcançar.\n" +
-            "2. Divida o objetivo em uma tarefa pequena e executável.\n" +
-            "3. Reúna apenas os recursos necessários para essa tarefa.\n" +
-            "4. Execute uma primeira versão simples.\n" +
-            "5. Confira o resultado e corrija o que não funcionou.\n\n" +
-            "PRIORIDADE AGORA: escolha a primeira tarefa que pode ser concluída hoje. Evite começar várias coisas ao mesmo tempo.";
+    private String requestAgent(String agent, String message) throws Exception {
+        HttpURLConnection c=null;
+        try {
+            c=(HttpURLConnection)new URL(BACKEND_URL).openConnection();
+            c.setRequestMethod("POST"); c.setConnectTimeout(20000); c.setReadTimeout(90000); c.setDoOutput(true);
+            c.setRequestProperty("Content-Type","application/json; charset=utf-8");
+            JSONObject payload=new JSONObject(); payload.put("agent",agent); payload.put("message",message);
+            try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
+            int status=c.getResponseCode();
+            InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+            StringBuilder raw=new StringBuilder();
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
+            JSONObject data=new JSONObject(raw.toString());
+            if(!data.optBoolean("ok")) throw new Exception(data.optString("error","Falha na IA")+" (HTTP "+status+")");
+            return data.optString("answer","A IA não retornou texto.");
+        } finally { if(c!=null)c.disconnect(); }
     }
-
-    private void copyLastAnswer() {
-        if (messages.getChildCount() < 2) return;
-        TextView last = (TextView) messages.getChildAt(messages.getChildCount() - 1);
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("Resposta ROBÔ 4 EM 1", last.getText()));
-        Toast.makeText(this, "Resposta copiada.", Toast.LENGTH_SHORT).show();
-    }
-
-    private void addSpace(LinearLayout parent, int height) {
-        View v = new View(this);
-        parent.addView(v, new LinearLayout.LayoutParams(1, height));
-    }
+    @Override protected void onDestroy(){network.shutdownNow();super.onDestroy();}
 }
