@@ -1,7 +1,5 @@
 name: Build ROBÔ 4 EM 1 APK
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
