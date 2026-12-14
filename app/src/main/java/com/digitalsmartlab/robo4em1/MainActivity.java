@@ -397,7 +397,7 @@ public class MainActivity extends Activity {
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).apply();
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putString("saved_agent_results", item.optString("agentResults", "{}")).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -432,6 +432,7 @@ public class MainActivity extends Activity {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONObject item = new JSONObject();
             item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
+            item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
             item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
             projects.put(item);
