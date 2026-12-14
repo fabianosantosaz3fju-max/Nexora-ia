@@ -16,8 +16,20 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
+    private static final String BACKEND_URL = "https://CONFIGURE-WORKER-URL.workers.dev/api/chat";
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final int bg = Color.rgb(10, 9, 17);
     private final int panel = Color.rgb(25, 20, 39);
     private final int purple = Color.rgb(153, 92, 255);
@@ -108,9 +120,14 @@ public class MainActivity extends Activity {
                 return;
             }
             addMessage("VOCÊ: " + value);
-            String answer = generate(value);
-            addMessage(selectedAgent.toUpperCase() + ":\n" + answer);
+            if (BACKEND_URL.contains("CONFIGURE-WORKER-URL")) {
+                addMessage("Sistema: publique o servidor na nuvem e configure a URL para ativar a IA.");
+                return;
+            }
             input.setText("");
+            send.setEnabled(false);
+            send.setText("Consultando a IA...");
+            sendToCloud(value, send);
         });
         Button copy = button("COPIAR ÚLTIMA RESPOSTA");
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
@@ -146,8 +163,7 @@ public class MainActivity extends Activity {
             row.addView(text(p[1], 12, purple, true));
         }
         addSpace(root, 18);
-        root.addView(text("Ferramentas locais • funciona sem cadastro e sem internet", 11, muted, false));
-        root.addView(text("Observação: os textos são gerados por modelos locais simples, não por uma IA online.", 11, muted, false));
+        root.addView(text("IA conectada pela nuvem • requer servidor publicado e chave configurada.", 11, muted, false));
     }
 
     private void addAgent(String title, String subtitle, String agent) {
@@ -180,6 +196,57 @@ public class MainActivity extends Activity {
         TextView t = text(value, 13, white, false);
         t.setPadding(4, 7, 4, 7);
         messages.addView(t);
+    }
+
+    private String agentKey() {
+        if (selectedAgent.equals("Criadora")) return "criadora";
+        if (selectedAgent.equals("Vendedora")) return "vendedora";
+        if (selectedAgent.equals("Marketing")) return "marketing";
+        return "cerebro";
+    }
+
+    private void sendToCloud(String message, Button send) {
+        network.execute(() -> {
+            HttpURLConnection connection = null;
+            String result;
+            try {
+                connection = (HttpURLConnection) new URL(BACKEND_URL).openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                JSONObject payload = new JSONObject();
+                payload.put("agent", agentKey());
+                payload.put("message", message);
+                try (OutputStream out = connection.getOutputStream()) { out.write(payload.toString().getBytes(StandardCharsets.UTF_8)); }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder raw = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) raw.append(line);
+                }
+                JSONObject data = new JSONObject(raw.toString());
+                if (data.optBoolean("ok")) result = data.optString("answer", "A IA não retornou texto.");
+                else result = data.optString("error", "Falha ao consultar a IA.") + " (HTTP " + status + ")";
+            } catch (Exception e) {
+                result = "Não foi possível conectar ao servidor. Verifique a internet e a URL configurada.";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final String answer = result;
+            runOnUiThread(() -> {
+                addMessage(selectedAgent.toUpperCase() + ":\n" + answer);
+                send.setEnabled(true);
+                send.setText("GERAR CONTEÚDO");
+            });
+        });
+    }
+
+    @Override protected void onDestroy() {
+        network.shutdownNow();
+        super.onDestroy();
     }
 
     private String generate(String subject) {
