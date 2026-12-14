@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         Intent share = new Intent(Intent.ACTION_SEND);
         share.setType("text/plain");
         share.putExtra(Intent.EXTRA_SUBJECT, savedTopic.isEmpty() ? "Projeto digital" : savedTopic);
-        share.putExtra(Intent.EXTRA_TEXT, "PROJETO: " + savedTopic + "\\n\\n" + savedWorkflowLog);
+        share.putExtra(Intent.EXTRA_TEXT, "PROJETO: " + savedTopic + "\n\n" + savedWorkflowLog);
         startActivity(Intent.createChooser(share, "Compartilhar projeto"));
     }
 
