@@ -8,6 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.Paint;
 import android.graphics.pdf.PdfDocument;
@@ -134,7 +138,40 @@ public class MainActivity extends Activity {
         root.addView(text(subtitle,13,muted,false));
         space(root,12);
     }
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private class BrandCover extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        BrandCover(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w=getWidth(), h=getHeight();
+            p.setShader(new LinearGradient(0,0,w,h, new int[]{Color.rgb(5,10,25),Color.rgb(12,8,28),Color.rgb(3,12,25)},null,Shader.TileMode.CLAMP));
+            c.drawRoundRect(0,0,w,h,dp(18),dp(18),p); p.setShader(null);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f));
+            p.setShader(new LinearGradient(0,0,w,h,Color.rgb(0,190,255),Color.rgb(170,45,255),Shader.TileMode.CLAMP));
+            c.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(18),dp(18),p); p.setShader(null); p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(0,160,255)); p.setAlpha(90); c.drawRect(0,0,dp(5),h,p);
+            float cx=w/2f, iconY=h*.27f;
+            p.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD)); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(h*.34f);
+            p.setShader(new LinearGradient(cx-h*.2f,iconY-h*.2f,cx+h*.2f,iconY+h*.2f,Color.WHITE,Color.rgb(0,175,255),Shader.TileMode.CLAMP));
+            c.drawText("D",cx,iconY+h*.12f,p); p.setShader(null);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(Color.rgb(155,70,255));
+            c.drawCircle(cx,iconY-h*.02f,h*.19f,p); p.setStyle(Paint.Style.FILL);
+            Path play=new Path(); play.moveTo(cx-h*.035f,iconY-h*.07f); play.lineTo(cx+h*.07f,iconY); play.lineTo(cx-h*.035f,iconY+h*.07f); play.close();
+            p.setShader(new LinearGradient(cx-h*.03f,iconY,cx+h*.07f,iconY,Color.rgb(0,220,255),Color.rgb(155,65,255),Shader.TileMode.CLAMP)); c.drawPath(play,p); p.setShader(null);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextSize(h*.145f); p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Color.WHITE); c.drawText("Digital",cx,h*.63f,p);
+            p.setShader(new LinearGradient(cx-h*.3f,h*.66f,cx+h*.3f,h*.66f,Color.rgb(0,205,255),Color.rgb(0,125,230),Shader.TileMode.CLAMP));
+            c.drawText("Smart Lab",cx,h*.79f,p); p.setShader(null);
+            p.setTextSize(h*.052f); p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); p.setColor(Color.rgb(195,205,225));
+            c.drawText("INOVAÇÃO  •  PRODUTIVIDADE  •  LUCRO",cx,h*.91f,p);
+        }
+    }
+
     private void buildHome() {
+        root.addView(new BrandCover(this), new LinearLayout.LayoutParams(-1, dp(220)));
+        space(root,12);
         heading("Painel de controle","Acompanhe as quatro IAs e inicie uma operação completa.");
         LinearLayout status = column(); status.setPadding(15,14,15,14); status.setBackground(shape(panel,16));
         status.addView(text("EQUIPE DE INTELIGÊNCIA ARTIFICIAL",12,purple,true));
