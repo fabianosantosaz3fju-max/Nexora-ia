@@ -381,6 +381,7 @@ public class MainActivity extends Activity {
             if (item == null) continue;
             final String topic = item.optString("topic", "Projeto sem título");
             final String log = item.optString("log", "");
+            final String productContent = item.optString("productContent", "");
             final String created = item.optString("created", "");
             LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
@@ -389,8 +390,8 @@ public class MainActivity extends Activity {
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
-                savedTopic = topic; savedWorkflowLog = log; lastAnswer = log;
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).apply();
+                savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -424,7 +425,7 @@ public class MainActivity extends Activity {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONObject item = new JSONObject();
-            item.put("topic", topic); item.put("log", log);
+            item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
             projects.put(item);
             while (projects.length() > 30) projects.remove(0);
