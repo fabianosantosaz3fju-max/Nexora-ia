@@ -492,11 +492,15 @@ public class MainActivity extends Activity {
             JSONObject completedResults;
             try { completedResults = new JSONObject(resume ? projectPrefs.getString("saved_agent_results", "{}") : "{}"); }
             catch (Exception ignored) { completedResults = new JSONObject(); }
-            StringBuilder log=new StringBuilder(resume ? savedWorkflowLog : "PROJETO: "+topic+"\n\n");
+            StringBuilder log=new StringBuilder("PROJETO: "+topic+"\n\n");
             String context=topic;
             String[] agentNames = {"Criadora","Vendedora","Marketing","Cérebro"};
             for (String prior : agentNames) {
-                if (completedResults.has(prior)) context += "\n\nRESULTADO "+prior+":\n"+completedResults.optString(prior,"");
+                if (completedResults.has(prior)) {
+                    String priorAnswer=completedResults.optString(prior,"");
+                    context += "\n\nRESULTADO "+prior+":\n"+priorAnswer;
+                    log.append("━━━━━━━━━━━━━━━━━━━━\n").append(prior.toUpperCase()).append("\n").append(priorAnswer).append("\n\n");
+                }
             }
             if (resume && completedResults.has("Criadora")) savedProductContent=completedResults.optString("Criadora","");
             String[][] steps = {
