@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private SharedPreferences projectPrefs;
     private String savedTopic = "";
     private String savedWorkflowLog = "";
+    private String savedProductContent = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -62,6 +63,7 @@ public class MainActivity extends Activity {
         projectPrefs = getSharedPreferences("robo4em1_projects", MODE_PRIVATE);
         savedTopic = projectPrefs.getString("saved_topic", "");
         savedWorkflowLog = projectPrefs.getString("saved_workflow_log", "");
+        savedProductContent = projectPrefs.getString("saved_product_content", "");
         lastAnswer = projectPrefs.getString("last_answer", savedWorkflowLog);
         showPage("Início");
     }
@@ -275,7 +277,8 @@ public class MainActivity extends Activity {
             // Organiza o registro em parágrafos, preservando títulos e quebrando por palavras.
             ArrayList<String> lines = new ArrayList<>();
             ArrayList<Boolean> headings = new ArrayList<>();
-            String[] paragraphs = savedWorkflowLog.split("\\n", -1);
+            String pdfContent = savedProductContent == null || savedProductContent.trim().isEmpty() ? savedWorkflowLog : "CONTEÚDO DO PRODUTO\\n\\n" + savedProductContent;
+            String[] paragraphs = pdfContent.split("\\n", -1);
             for (String paragraph : paragraphs) {
                 String value = paragraph.trim();
                 if (value.isEmpty()) {
@@ -462,7 +465,8 @@ public class MainActivity extends Activity {
         if (workflowRunning) return;
         String topic = productInput.getText().toString().trim();
         if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
-        workflowRunning=true; savedTopic=topic; savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
+        workflowRunning=true; savedTopic=topic; savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho..."; savedProductContent="";
+        projectPrefs.edit().remove("saved_product_content").apply();
         projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
         launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
         workflowStatus.setText("Iniciando equipe...");
@@ -491,6 +495,10 @@ public class MainActivity extends Activity {
                         ? "[Parte anterior resumida para caber no limite. Contexto mais recente:]\n" + context.substring(Math.max(0, context.length() - Math.max(0, available - 90)))
                         : context;
                     String answer=requestAgent(agentKeyFor(name),prompt+safeContext);
+                    if ("Criadora".equals(name)) {
+                        savedProductContent = answer;
+                        projectPrefs.edit().putString("saved_product_content", answer).apply();
+                    }
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
