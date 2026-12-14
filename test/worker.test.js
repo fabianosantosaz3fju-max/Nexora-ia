@@ -135,3 +135,48 @@ test("converte limite do provedor em erro 429 amigável", async () => {
   assert.equal(response.status, 429);
   assert.match(data.error, /Limite temporário/);
 });
+
+
+test("recusa corpo JSON que não seja objeto", async () => {
+  for (const body of ["null", "[]", '"texto"']) {
+    const response = await worker.fetch(request("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body
+    }), { GEMINI_API_KEY: "secret" });
+    assert.equal(response.status, 400);
+  }
+});
+
+test("recusa mensagem acima de 8.000 caracteres", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "marketing", message: "x".repeat(8001) })
+  }), { GEMINI_API_KEY: "secret" });
+  assert.equal(response.status, 400);
+});
+
+test("trata falha de conexão com o provedor como 502", async () => {
+  globalThis.fetch = async () => { throw new Error("network down"); };
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "Organize o trabalho" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 502);
+  assert.match(data.error, /conectar ao provedor/);
+});
+
+test("trata resposta não JSON do provedor como 502", async () => {
+  globalThis.fetch = async () => new Response("resposta inválida", { status: 200 });
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "vendedora", message: "Crie uma oferta" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 502);
+  assert.match(data.error, /resposta inválida/);
+});
