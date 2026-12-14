@@ -383,10 +383,11 @@ public class MainActivity extends Activity {
             final String log = item.optString("log", "");
             final String productContent = item.optString("productContent", "");
             final String created = item.optString("created", "");
+            final String projectStatus = item.optString("status", "Concluído");
             LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
-            card.addView(text(created + "  •  Toque para abrir", 11, muted, false));
+            card.addView(text(created + "  •  " + projectStatus + "  •  Toque para abrir", 11, muted, false));
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
@@ -426,6 +427,7 @@ public class MainActivity extends Activity {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONObject item = new JSONObject();
             item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
+            item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
             item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
             projects.put(item);
             while (projects.length() > 30) projects.remove(0);
@@ -513,7 +515,7 @@ public class MainActivity extends Activity {
             }
             final String finalLog=log.toString(); final boolean completed=ok;
             projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).apply();
-            if (ok) saveCompletedProject(topic, finalLog);
+            saveCompletedProject(topic, finalLog);
             runOnUiThread(() -> {
                 workflowLog.setText(finalLog);
                 workflowStatus.setText(completed?"Operação concluída. Revise o material antes de publicar.":"Operação interrompida. Confira a mensagem e tente novamente.");
