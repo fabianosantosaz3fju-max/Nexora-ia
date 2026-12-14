@@ -1,23 +1,32 @@
 # ROBÔ 4 EM 1
 
-Projeto Android com quatro agentes e catálogo de 10 ideias de produtos. O aplicativo está sendo conectado a uma API na nuvem Cloudflare Worker que encaminha as mensagens para o Gemini API.
+Aplicativo Android da Digital Smart Lab com quatro agentes: Criadora, Vendedora, Marketing e Cérebro.
+
+## Aplicativo Android
+- Código principal: `app/src/main/java/com/digitalsmartlab/robo4em1/MainActivity.java`
+- Identificador: `com.digitalsmartlab.robo4em1`
+- Versão atual do projeto: `1.0`
+- A tela inicial desenha a identidade Digital Smart Lab diretamente no Android.
 
 ## API na nuvem
-- Código do Worker: `src/index.js`
+- Worker: `robo-4-em-1-api`
+- Código: `src/index.js`
 - Configuração: `wrangler.toml`
-- Rota de saúde: `GET /health`
+- URL configurada no aplicativo: `https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/api/chat`
+- Saúde: `GET https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/health`
 - Chat: `POST /api/chat` com `agent` (`criadora`, `vendedora`, `marketing`, `cerebro`) e `message`.
-- Configure `GEMINI_API_KEY` como Secret no Cloudflare. Nunca coloque a chave no APK ou no GitHub.
-- Modelo padrão: `gemini-3.5-flash-lite`; a disponibilidade e a cota dependem da conta Google AI Studio.
 
-## Etapas que ainda dependem da conta do usuário
-1. Criar/importar o Worker no Cloudflare e fazer deploy.
-2. Inserir `GEMINI_API_KEY` como Secret no painel Cloudflare.
-3. Informar a URL pública `workers.dev` para configurar o aplicativo Android.
-4. Aplicar rate limiting/autenticação antes de distribuição pública.
+## Publicação pendente
+O código atualizado do Worker está no GitHub, mas precisa ser publicado no painel Cloudflare para que as últimas validações e limites entrem em produção. A secret `GEMINI_API_KEY` deve permanecer configurada como Secret no Cloudflare. Nunca coloque essa chave no APK nem no GitHub.
 
-## Android
-O app usa HTTPS e chama o backend fora da thread principal. A URL do Worker ainda está como marcador temporário em `MainActivity.java`; a IA só funcionará depois de substituir esse marcador pela URL real publicada.
+## Segurança antes da distribuição
+O Worker valida método, formato JSON, agente, tamanho da mensagem e limite de 12 KB no corpo. Ainda falta configurar rate limiting e uma estratégia de proteção de acesso antes da distribuição pública. CORS não substitui autenticação.
 
-## Custos e segurança
-A faixa gratuita do Cloudflare não garante uso gratuito da API de IA. A elegibilidade, limites e preços do Gemini dependem do projeto. Verifique o painel antes de uso contínuo. O endpoint não deve ser distribuído publicamente sem rate limiting e autenticação; CORS não é autenticação.
+## Testes pendentes
+- Publicar o Worker e confirmar `/health`.
+- Testar individualmente os quatro agentes e a sequência completa.
+- Testar criação, salvamento, retomada e exportação PDF no Android real.
+- Fazer revisão final e só então gerar o APK de entrega.
+
+## Custos
+O aplicativo usa ferramentas gratuitas quando disponíveis, mas chamadas ao provedor Gemini podem estar sujeitas a cotas, limites e preços da conta. Conferir o painel do provedor antes de uso contínuo.
