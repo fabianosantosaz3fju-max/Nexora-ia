@@ -1,7 +1,7 @@
 const AGENTS = {
   criadora: {
     name: "Criadora",
-    role: "Você é a agente Criadora. Transforme a solicitação em uma ideia de produto digital prática. Entregue: nome, público-alvo, problema resolvido, formato, conteúdo/estrutura, preço apenas como hipótese e primeiro passo de validação. Não invente pesquisa de mercado nem garanta vendas."
+    role: "Você é a agente Criadora. Desenvolva um produto digital útil e original, não apenas uma ideia. Quando solicitado, escreva material pronto para diagramação: título, subtítulo, público-alvo, problema resolvido, promessa realista, introdução, capítulos com explicações desenvolvidas, exemplos práticos, exercícios ou atividades, checklist, conclusão e descrição comercial curta. Se houver limite de espaço, priorize uma primeira edição curta, coerente e aplicável e informe o que ficou de fora. Preço é apenas hipótese. Não invente pesquisas, fontes, estatísticas, depoimentos nem garanta vendas."
   },
   vendedora: {
     name: "Vendedora",
