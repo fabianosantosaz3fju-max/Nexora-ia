@@ -355,6 +355,10 @@ public class MainActivity extends Activity {
         space(root,14);
         root.addView(text("Acompanhamento",14,purple,true));
         root.addView(text("Na tela Produto, o registro de cada etapa aparece enquanto a operação é executada.",12,muted,false));
+        space(root,12);
+        Button startTeam = button("▶  LIGAR AS QUATRO IAs");
+        root.addView(startTeam,new LinearLayout.LayoutParams(-1,54));
+        startTeam.setOnClickListener(v -> showPage("Produto"));
     }
     private void addAgentCard(String name,String desc) {
         LinearLayout c=column(); c.setPadding(14,12,14,12); c.setBackground(shape(panel,14));
@@ -367,7 +371,7 @@ public class MainActivity extends Activity {
         network.execute(() -> {
             String answer;
             try { answer = requestAgent(agentKeyFor(agent),prompt); }
-            catch(Exception e) { answer = "Não foi possível concluir. Verifique a conexão e tente novamente."; }
+            catch(Exception e) { answer = "Falha ao chamar a IA: " + (e.getMessage()==null ? "erro desconhecido" : e.getMessage()) + ". Verifique a internet e tente novamente."; }
             final String value=answer;
             runOnUiThread(() -> { output.setText(value); lastAnswer=value; projectPrefs.edit().putString("last_answer",value).apply(); run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
         });
