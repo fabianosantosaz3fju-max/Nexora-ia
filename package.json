@@ -1,0 +1,8 @@
+{
+  "name": "robo-4-em-1-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
