@@ -24,6 +24,30 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400"
 };
 
+async function readBodyLimited(request, maxBytes) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let body = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    body += decoder.decode();
+    return body;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -62,12 +86,12 @@ export default {
 
     let rawBody;
     try {
-      rawBody = await request.text();
-    } catch {
+      rawBody = await readBodyLimited(request, 12000);
+    } catch (error) {
+      if (error?.message === "BODY_TOO_LARGE") {
+        return json({ ok: false, error: "Mensagem muito grande. Limite: 12 KB." }, 413);
+      }
       return json({ ok: false, error: "Não foi possível ler a solicitação." }, 400);
-    }
-    if (new TextEncoder().encode(rawBody).byteLength > 12000) {
-      return json({ ok: false, error: "Mensagem muito grande. Limite: 12 KB." }, 413);
     }
 
     let body;
