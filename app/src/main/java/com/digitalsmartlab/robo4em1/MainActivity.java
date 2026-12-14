@@ -397,7 +397,13 @@ public class MainActivity extends Activity {
                 projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
                 runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(progressLog); });
                 try {
-                    String answer=requestAgent(agentKeyFor(name),step[1] + "\n\nCONTEXTO ACUMULADO DA OPERAÇÃO:\n"+context);
+                    String prompt = step[1] + "\n\nCONTEXTO ACUMULADO DA OPERAÇÃO:\n";
+                    // Mantém a requisição abaixo do limite de 8.000 caracteres da API.
+                    int available = Math.max(0, 7000 - prompt.length());
+                    String safeContext = context.length() > available
+                        ? "[Parte anterior resumida para caber no limite. Contexto mais recente:]\n" + context.substring(Math.max(0, context.length() - Math.max(0, available - 90)))
+                        : context;
+                    String answer=requestAgent(agentKeyFor(name),prompt+safeContext);
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
