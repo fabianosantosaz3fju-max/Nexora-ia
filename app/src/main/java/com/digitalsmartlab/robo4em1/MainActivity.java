@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private final int muted = Color.rgb(184, 174, 204), green = Color.rgb(90, 220, 160);
     private LinearLayout root, content, logBox;
     private EditText productInput, chatInput;
+    private Button exportPdfButton;
     private TextView workflowStatus, workflowLog, chatMessages, pageTitle;
     private String selectedAgent = "Cérebro";
     private String lastAnswer = "";
@@ -171,10 +172,10 @@ public class MainActivity extends Activity {
         workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
         space(root,12);
-        Button exportPdf = button("📄  EXPORTAR PROJETO EM PDF");
-        exportPdf.setEnabled(!savedWorkflowLog.isEmpty());
-        space(root,10); root.addView(exportPdf,new LinearLayout.LayoutParams(-1,54));
-        exportPdf.setOnClickListener(v -> createPdfExport());
+        exportPdfButton = button("📄  EXPORTAR PROJETO EM PDF");
+        exportPdfButton.setEnabled(!savedWorkflowLog.isEmpty());
+        space(root,10); root.addView(exportPdfButton,new LinearLayout.LayoutParams(-1,54));
+        exportPdfButton.setOnClickListener(v -> createPdfExport());
         root.addView(text("O que a operação prepara",14,white,true));
         root.addView(text("• Conceito e público do produto\n• Estrutura e conteúdo inicial\n• Oferta e preço sugerido para validação\n• Roteiro, legenda e plano de divulgação\n• Próximas ações e itens que precisam da sua aprovação",12,muted,false));
         if (workflowRunning) launch.setEnabled(false);
@@ -328,7 +329,8 @@ public class MainActivity extends Activity {
                 workflowStatus.setText(completed?"Operação concluída. Revise o material antes de publicar.":"Operação interrompida. Confira a mensagem e tente novamente.");
                 workflowStatus.setTextColor(completed?green:Color.rgb(255,150,130));
                 workflowRunning=false; launch.setEnabled(true); launch.setText("▶  LIGAR AS IAs E CRIAR PRODUTO");
-                lastAnswer=finalLog;
+                lastAnswer=finalLog; savedWorkflowLog=finalLog;
+                if (exportPdfButton != null) exportPdfButton.setEnabled(true);
             });
         });
     }
