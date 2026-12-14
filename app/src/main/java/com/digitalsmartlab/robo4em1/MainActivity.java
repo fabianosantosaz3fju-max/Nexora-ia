@@ -217,47 +217,129 @@ public class MainActivity extends Activity {
         Uri destination = data.getData();
         PdfDocument document = new PdfDocument();
         try {
-            final int pageWidth = 595, pageHeight = 842, margin = 40;
+            final int pageWidth = 595, pageHeight = 842, margin = 48;
+            Paint background = new Paint();
+            background.setColor(Color.WHITE);
+            Paint accent = new Paint(Paint.ANTI_ALIAS_FLAG);
+            accent.setColor(Color.rgb(119, 69, 205));
+            Paint title = new Paint(Paint.ANTI_ALIAS_FLAG);
+            title.setColor(Color.rgb(42, 30, 60));
+            title.setTextSize(25f);
+            title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            Paint section = new Paint(Paint.ANTI_ALIAS_FLAG);
+            section.setColor(Color.rgb(105, 55, 180));
+            section.setTextSize(13f);
+            section.setTypeface(Typeface.DEFAULT_BOLD);
             Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
-            body.setColor(Color.rgb(35, 30, 45)); body.setTextSize(10f);
+            body.setColor(Color.rgb(48, 43, 57));
+            body.setTextSize(10.5f);
+            Paint footer = new Paint(Paint.ANTI_ALIAS_FLAG);
+            footer.setColor(Color.GRAY);
+            footer.setTextSize(8f);
+
+            // Capa do produto.
+            PdfDocument.PageInfo coverInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create();
+            PdfDocument.Page cover = document.startPage(coverInfo);
+            android.graphics.Canvas coverCanvas = cover.getCanvas();
+            coverCanvas.drawRect(0, 0, pageWidth, pageHeight, background);
+            coverCanvas.drawRect(0, 0, pageWidth, 13, accent);
+            coverCanvas.drawText("ROBÔ 4 EM 1", margin, 105, section);
+            String coverTitle = savedTopic == null || savedTopic.trim().isEmpty() ? "Produto digital" : savedTopic.trim();
+            ArrayList<String> coverLines = new ArrayList<>();
+            String pending = coverTitle;
+            while (!pending.isEmpty()) {
+                int count = title.breakText(pending, true, pageWidth - margin * 2, null);
+                if (count <= 0) count = 1;
+                int cut = count;
+                if (count < pending.length()) {
+                    int space = pending.lastIndexOf(' ', count);
+                    if (space > 0) cut = space;
+                }
+                coverLines.add(pending.substring(0, cut).trim());
+                pending = pending.substring(cut).trim();
+            }
+            float coverY = 190;
+            for (String line : coverLines) {
+                coverCanvas.drawText(line, margin, coverY, title);
+                coverY += 34;
+            }
+            Paint subtitle = new Paint(Paint.ANTI_ALIAS_FLAG);
+            subtitle.setColor(Color.rgb(115, 105, 130));
+            subtitle.setTextSize(12f);
+            coverCanvas.drawText("Material desenvolvido com apoio de inteligência artificial", margin, coverY + 24, subtitle);
+            coverCanvas.drawRect(margin, coverY + 58, margin + 90, coverY + 62, accent);
+            coverCanvas.drawText("Revise o conteúdo e valide as informações antes de publicar.", margin, pageHeight - 82, footer);
+            coverCanvas.drawText("Digital Smart Lab • Robô 4 em 1", margin, pageHeight - 60, footer);
+            document.finishPage(cover);
+
+            // Organiza o registro em parágrafos, preservando títulos e quebrando por palavras.
             ArrayList<String> lines = new ArrayList<>();
+            ArrayList<Boolean> headings = new ArrayList<>();
             String[] paragraphs = savedWorkflowLog.split("\\n", -1);
             for (String paragraph : paragraphs) {
-                String remaining = paragraph;
-                if (remaining.isEmpty()) { lines.add(""); continue; }
+                String value = paragraph.trim();
+                if (value.isEmpty()) {
+                    lines.add("");
+                    headings.add(false);
+                    continue;
+                }
+                boolean isHeading = value.equals(value.toUpperCase(java.util.Locale.ROOT))
+                    && value.length() > 2 && value.length() < 90;
+                String remaining = value;
                 while (!remaining.isEmpty()) {
-                    int count = body.breakText(remaining, true, pageWidth - margin * 2, null);
+                    Paint measure = isHeading ? section : body;
+                    int count = measure.breakText(remaining, true, pageWidth - margin * 2, null);
                     if (count <= 0) count = 1;
-                    lines.add(remaining.substring(0, count));
-                    remaining = remaining.substring(count).trim();
+                    int cut = count;
+                    if (count < remaining.length()) {
+                        int space = remaining.lastIndexOf(' ', count);
+                        if (space > 0) cut = space;
+                    }
+                    lines.add(remaining.substring(0, cut).trim());
+                    headings.add(isHeading);
+                    remaining = remaining.substring(cut).trim();
+                    if (isHeading) isHeading = false;
                 }
             }
-            int linesPerPage = 48;
-            int pageNumber = 1;
-            for (int start = 0; start < lines.size(); start += linesPerPage) {
+
+            int pageNumber = 2;
+            int index = 0;
+            while (index < lines.size()) {
                 PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create();
                 PdfDocument.Page page = document.startPage(info);
                 android.graphics.Canvas canvas = page.getCanvas();
-                Paint title = new Paint(Paint.ANTI_ALIAS_FLAG);
-                title.setColor(Color.rgb(120, 65, 210)); title.setTextSize(17f); title.setTypeface(Typeface.DEFAULT_BOLD);
-                canvas.drawText("ROBÔ 4 EM 1 — PROJETO DIGITAL", margin, 38, title);
-                Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
-                small.setColor(Color.GRAY); small.setTextSize(8f);
-                canvas.drawText("Documento gerado pelo aplicativo", margin, 53, small);
-                float y = 78;
-                int end = Math.min(start + linesPerPage, lines.size());
-                for (int i = start; i < end; i++) {
-                    canvas.drawText(lines.get(i), margin, y, body);
-                    y += 14;
+                canvas.drawRect(0, 0, pageWidth, pageHeight, background);
+                canvas.drawRect(0, 0, pageWidth, 7, accent);
+                canvas.drawText("PROJETO: " + coverTitle, margin, 34, footer);
+                float y = 68;
+                while (index < lines.size() && y < pageHeight - 58) {
+                    String line = lines.get(index);
+                    boolean isHeading = headings.get(index);
+                    if (line.isEmpty()) {
+                        y += 9;
+                    } else if (isHeading) {
+                        y += 5;
+                        canvas.drawText(line, margin, y, section);
+                        y += 20;
+                    } else {
+                        canvas.drawText(line, margin, y, body);
+                        y += 15;
+                    }
+                    index++;
                 }
+                canvas.drawLine(margin, pageHeight - 43, pageWidth - margin, pageHeight - 43, footer);
+                canvas.drawText("Digital Smart Lab", margin, pageHeight - 27, footer);
+                String pageLabel = "Página " + pageNumber;
+                canvas.drawText(pageLabel, pageWidth - margin - footer.measureText(pageLabel), pageHeight - 27, footer);
                 document.finishPage(page);
                 pageNumber++;
             }
+
             try (OutputStream output = getContentResolver().openOutputStream(destination)) {
                 if (output == null) throw new Exception("Não foi possível abrir o destino escolhido.");
                 document.writeTo(output);
             }
-            Toast.makeText(this, "PDF criado e salvo no local escolhido.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "PDF organizado e salvo no local escolhido.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Erro ao criar PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
