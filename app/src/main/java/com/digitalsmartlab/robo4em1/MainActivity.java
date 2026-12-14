@@ -398,6 +398,7 @@ public class MainActivity extends Activity {
             for (String[] step:steps) {
                 final String name=step[0];
                 final String progressLog=log.toString()+"\n⏳ "+name+" está trabalhando...";
+                savedWorkflowLog=progressLog;
                 projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
                 runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(progressLog); });
                 try {
@@ -411,6 +412,7 @@ public class MainActivity extends Activity {
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
+                    savedWorkflowLog=snapshot;
                     projectPrefs.edit().putString("saved_workflow_log",snapshot).apply();
                     runOnUiThread(() -> workflowLog.setText(snapshot));
                 } catch(Exception e) {
