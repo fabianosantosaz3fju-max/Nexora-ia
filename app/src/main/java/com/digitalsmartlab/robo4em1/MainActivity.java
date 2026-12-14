@@ -24,6 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
         else if (page.equals("Produto")) buildProduct();
         else if (page.equals("Marketing")) buildMarketing();
         else if (page.equals("Vendas")) buildSales();
+        else if (page.equals("Projetos")) buildProjects();
         else buildTeam();
     }
     private void heading(String title, String subtitle) {
@@ -149,6 +151,7 @@ public class MainActivity extends Activity {
         addShortcut("📣  Preparar divulgação","Roteiros, legendas e campanha","Marketing");
         addShortcut("💬  Preparar vendas","Oferta e atendimento honesto","Vendas");
         addShortcut("🤖  Ver equipe de IAs","Funções e andamento","Equipe");
+        addShortcut("🗂  Meus projetos","Abrir produtos já criados e salvos","Projetos");
         if (!lastAnswer.isEmpty()) { space(root,15); root.addView(text("ÚLTIMO RESULTADO",14,purple,true)); root.addView(text(lastAnswer,12,white,false)); }
     }
     private void addShortcut(String title, String sub, String page) {
@@ -260,6 +263,46 @@ public class MainActivity extends Activity {
         TextView result = text("A oferta aparecerá aqui.",12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
     }
+    private void buildProjects() {
+        heading("Meus projetos", "Seus projetos concluídos ficam guardados neste aparelho.");
+        JSONArray projects;
+        try { projects = new JSONArray(projectPrefs.getString("projects_json", "[]")); }
+        catch (Exception e) { projects = new JSONArray(); }
+        if (projects.length() == 0) {
+            root.addView(text("Ainda não há projetos concluídos. Vá à tela Produto e ligue as quatro IAs para criar o primeiro.", 13, muted, false));
+            Button create = button("CRIAR MEU PRIMEIRO PROJETO");
+            space(root, 12); root.addView(create, new LinearLayout.LayoutParams(-1, 54));
+            create.setOnClickListener(v -> showPage("Produto"));
+            return;
+        }
+        for (int i = projects.length() - 1; i >= 0; i--) {
+            JSONObject item = projects.optJSONObject(i);
+            if (item == null) continue;
+            final String topic = item.optString("topic", "Projeto sem título");
+            final String log = item.optString("log", "");
+            final String created = item.optString("created", "");
+            LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
+            card.addView(text(topic, 15, white, true));
+            card.addView(text(created + "  •  Toque para abrir", 11, muted, false));
+            card.setOnClickListener(v -> {
+                savedTopic = topic; savedWorkflowLog = log; lastAnswer = log;
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).apply();
+                showPage("Produto");
+            });
+        }
+    }
+    private void saveCompletedProject(String topic, String log) {
+        try {
+            JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
+            JSONObject item = new JSONObject();
+            item.put("topic", topic); item.put("log", log);
+            item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
+            projects.put(item);
+            while (projects.length() > 30) projects.remove(0);
+            projectPrefs.edit().putString("projects_json", projects.toString()).apply();
+        } catch (Exception ignored) { }
+    }
     private void buildTeam() {
         heading("Equipe de IAs","Cada agente tem uma responsabilidade dentro da operação.");
         addAgentCard("🎨 Criadora","Desenvolve conceito, público, estrutura e conteúdo inicial.");
@@ -324,6 +367,7 @@ public class MainActivity extends Activity {
             }
             final String finalLog=log.toString(); final boolean completed=ok;
             projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).apply();
+            if (ok) saveCompletedProject(topic, finalLog);
             runOnUiThread(() -> {
                 workflowLog.setText(finalLog);
                 workflowStatus.setText(completed?"Operação concluída. Revise o material antes de publicar.":"Operação interrompida. Confira a mensagem e tente novamente.");
