@@ -180,3 +180,35 @@ test("trata resposta não JSON do provedor como 502", async () => {
   assert.equal(response.status, 502);
   assert.match(data.error, /resposta inválida/);
 });
+
+
+test("os quatro agentes são reconhecidos e usam limites de saída próprios", async () => {
+  const cases = [
+    { agent: "criadora", name: "Criadora", tokens: 2400 },
+    { agent: "vendedora", name: "Vendedora", tokens: 1200 },
+    { agent: "marketing", name: "Marketing", tokens: 1200 },
+    { agent: "cerebro", name: "Cérebro", tokens: 1600 }
+  ];
+
+  for (const item of cases) {
+    let sent;
+    globalThis.fetch = async (_url, options) => {
+      sent = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "Resposta de teste" }] }, finishReason: "STOP" }]
+      }), { status: 200 });
+    };
+
+    const response = await worker.fetch(request("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agent: item.agent, message: "Teste do agente" })
+    }), { GEMINI_API_KEY: "secret" });
+
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.agent, item.name);
+    assert.equal(sent.generationConfig.maxOutputTokens, item.tokens);
+    assert.match(sent.systemInstruction.parts[0].text, new RegExp(item.name));
+  }
+});
