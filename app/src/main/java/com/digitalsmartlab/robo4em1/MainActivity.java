@@ -28,7 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final String BACKEND_URL = "https://CONFIGURE-WORKER-URL.workers.dev/api/chat";
+    private static final String BACKEND_URL = "https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/api/chat";
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final int bg = Color.rgb(10, 9, 17);
     private final int panel = Color.rgb(25, 20, 39);
