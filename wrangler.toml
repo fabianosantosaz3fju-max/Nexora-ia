@@ -1,0 +1,9 @@
+name = "robo-4-em-1-api"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+[observability]
+enabled = false
