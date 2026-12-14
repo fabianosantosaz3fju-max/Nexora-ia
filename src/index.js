@@ -50,6 +50,11 @@ export default {
       return json({ ok: false, error: "A chave da IA ainda não foi configurada no servidor." }, 503);
     }
 
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 12000) {
+      return json({ ok: false, error: "Mensagem muito grande. Limite: 12 KB." }, 413);
+    }
+
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.toLowerCase().includes("application/json")) {
       return json({ ok: false, error: "Envie os dados no formato JSON." }, 415);
@@ -129,7 +134,8 @@ export default {
       return json({ ok: false, error: message, providerStatus: upstream.status }, status);
     }
 
-    const answer = result?.candidates?.[0]?.content?.parts
+    const candidate = result?.candidates?.[0];
+    let answer = candidate?.content?.parts
       ?.map(part => part.text || "")
       .join("")
       .trim();
@@ -137,12 +143,16 @@ export default {
     if (!answer) {
       return json({ ok: false, error: "A IA não retornou texto. Tente reformular a mensagem." }, 502);
     }
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      answer += "\n\n[AVISO: a resposta atingiu o limite de tamanho e pode estar incompleta.]";
+    }
 
     return json({
       ok: true,
       agent: agent.name,
       model,
-      answer
+      answer,
+      truncated: candidate?.finishReason === "MAX_TOKENS"
     });
   }
 };
