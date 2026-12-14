@@ -127,6 +127,8 @@ export default {
           "Content-Type": "application/json",
           "x-goog-api-key": env.GEMINI_API_KEY
         },
+        // Evita manter conexões presas indefinidamente no Worker.
+        signal: AbortSignal.timeout(45000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: agent.role + " Responda em português do Brasil, de forma objetiva e organizada." }] },
           contents: [{ role: "user", parts: [{ text: message }] }],
