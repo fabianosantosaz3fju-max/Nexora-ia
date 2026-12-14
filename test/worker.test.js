@@ -1,0 +1,137 @@
+import test, { afterEach } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+const originalFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = originalFetch; });
+
+function request(path, { method = "GET", body, headers = {} } = {}) {
+  return new Request("https://unit.test" + path, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body })
+  });
+}
+
+test("health informa serviço e configuração sem expor segredo", async () => {
+  const response = await worker.fetch(request("/health"), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.service, "robo-4-em-1-api");
+  assert.equal(data.aiConfigured, true);
+  assert.equal(JSON.stringify(data).includes("secret"), false);
+});
+
+test("rota desconhecida retorna 404", async () => {
+  const response = await worker.fetch(request("/nao-existe"));
+  assert.equal(response.status, 404);
+});
+
+test("preflight CORS retorna 204", async () => {
+  const response = await worker.fetch(request("/api/chat", { method: "OPTIONS" }));
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+});
+
+test("chat sem chave configurada retorna 503", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "teste" })
+  }), {});
+  assert.equal(response.status, 503);
+});
+
+test("recusa conteúdo que não seja JSON", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body: "teste"
+  }), { GEMINI_API_KEY: "secret" });
+  assert.equal(response.status, 415);
+});
+
+test("recusa JSON malformado", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{invalido"
+  }), { GEMINI_API_KEY: "secret" });
+  assert.equal(response.status, 400);
+});
+
+test("recusa agente inválido e mensagem vazia", async () => {
+  for (const payload of [
+    { agent: "desconhecido", message: "teste" },
+    { agent: "criadora", message: "   " }
+  ]) {
+    const response = await worker.fetch(request("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }), { GEMINI_API_KEY: "secret" });
+    assert.equal(response.status, 400);
+  }
+});
+
+test("recusa corpo maior que 12 KB", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "criadora", message: "x".repeat(13000) })
+  }), { GEMINI_API_KEY: "secret" });
+  assert.equal(response.status, 413);
+});
+
+test("encaminha agente válido ao Gemini e devolve resposta", async () => {
+  let sent;
+  globalThis.fetch = async (url, options) => {
+    sent = { url: String(url), options, payload: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "Produto criado." }] }, finishReason: "STOP" }]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "criadora", message: "Crie um guia" })
+  }), { GEMINI_API_KEY: "secret", GEMINI_MODEL: "modelo-teste" });
+
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.agent, "Criadora");
+  assert.equal(data.answer, "Produto criado.");
+  assert.equal(data.truncated, false);
+  assert.match(sent.url, /modelo-teste:generateContent/);
+  assert.equal(sent.options.headers["x-goog-api-key"], "secret");
+  assert.equal(sent.payload.generationConfig.maxOutputTokens, 2400);
+});
+
+test("sinaliza resposta truncada pelo limite de tokens", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [{ text: "Texto parcial" }] }, finishReason: "MAX_TOKENS" }]
+  }), { status: 200 });
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "marketing", message: "Crie uma campanha" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(data.truncated, true);
+  assert.match(data.answer, /pode estar incompleta/);
+});
+
+test("converte limite do provedor em erro 429 amigável", async () => {
+  globalThis.fetch = async () => new Response("{}", { status: 429 });
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "Organize o trabalho" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 429);
+  assert.match(data.error, /Limite temporário/);
+});
