@@ -170,7 +170,12 @@ public class MainActivity extends Activity {
         space(root,10);
         Button launch = button("▶  LIGAR AS IAs E CRIAR PRODUTO");
         root.addView(launch,new LinearLayout.LayoutParams(-1,58));
-        launch.setOnClickListener(v -> startWorkflow(launch));
+        launch.setOnClickListener(v -> startWorkflow(launch, false));
+        Button resume = button("↻  CONTINUAR PROJETO INTERROMPIDO");
+        boolean canResume = savedWorkflowLog.contains("Falha na etapa");
+        resume.setEnabled(canResume && !workflowRunning);
+        space(root,8); root.addView(resume,new LinearLayout.LayoutParams(-1,50));
+        resume.setOnClickListener(v -> startWorkflow(launch, true));
         space(root,14);
         workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);
         root.addView(workflowStatus);
@@ -464,19 +469,35 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { output.setText(value); lastAnswer=value; projectPrefs.edit().putString("last_answer",value).apply(); run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
         });
     }
-    private void startWorkflow(Button launch) {
+    private void startWorkflow(Button launch, boolean resume) {
         if (workflowRunning) return;
         String topic = productInput.getText().toString().trim();
         if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
-        workflowRunning=true; savedTopic=topic; savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho..."; savedProductContent="";
-        projectPrefs.edit().remove("saved_product_content").apply();
+        if (resume && (!topic.equals(savedTopic) || !savedWorkflowLog.contains("Falha na etapa"))) {
+            Toast.makeText(this,"Abra um projeto interrompido para continuar.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        workflowRunning=true; savedTopic=topic;
+        if (!resume) {
+            savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
+            savedProductContent="";
+            projectPrefs.edit().remove("saved_product_content").putString("saved_agent_results","{}").apply();
+        }
         projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
         launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
         workflowStatus.setText("Iniciando equipe...");
         workflowLog.setText("Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...");
         network.execute(() -> {
-            StringBuilder log=new StringBuilder("PROJETO: ").append(topic).append("\n\n");
+            JSONObject completedResults;
+            try { completedResults = new JSONObject(resume ? projectPrefs.getString("saved_agent_results", "{}") : "{}"); }
+            catch (Exception ignored) { completedResults = new JSONObject(); }
+            StringBuilder log=new StringBuilder(resume ? savedWorkflowLog : "PROJETO: "+topic+"\n\n");
             String context=topic;
+            String[] agentNames = {"Criadora","Vendedora","Marketing","Cérebro"};
+            for (String prior : agentNames) {
+                if (completedResults.has(prior)) context += "\n\nRESULTADO "+prior+":\n"+completedResults.optString(prior,"");
+            }
+            if (resume && completedResults.has("Criadora")) savedProductContent=completedResults.optString("Criadora","");
             String[][] steps = {
                 {"Criadora","CRIE O PRODUTO DIGITAL, não apenas uma ideia. Tema: "+topic+". Entregue nome, público-alvo, problema resolvido, promessa realista e formato. Depois escreva material pronto para ser diagramado e vendido: introdução completa, 3 módulos ou capítulos com explicações desenvolvidas, exemplos práticos, exercícios ou atividades, checklist aplicável e conclusão. Inclua também título, subtítulo e uma descrição curta. Se o tema exigir um material extenso, produza uma primeira edição curta, mas completa e útil, e indique claramente o que ficou de fora. Preço somente como hipótese. Não invente pesquisas, fontes ou resultados."},
                 {"Vendedora","Com base neste projeto desenvolvido pela Criadora, prepare uma oferta honesta: "+context+". Inclua descrição, benefícios verificáveis, o que está incluído, objeções e chamada para ação. Não invente depoimentos, clientes, pagamentos ou vendas."},
@@ -486,6 +507,7 @@ public class MainActivity extends Activity {
             boolean ok=true;
             for (String[] step:steps) {
                 final String name=step[0];
+                if (completedResults.has(name)) continue;
                 final String progressLog=log.toString()+"\n⏳ "+name+" está trabalhando...";
                 savedWorkflowLog=progressLog;
                 projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
@@ -503,6 +525,8 @@ public class MainActivity extends Activity {
                         projectPrefs.edit().putString("saved_product_content", answer).apply();
                     }
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
+                    completedResults.put(name, answer);
+                    projectPrefs.edit().putString("saved_agent_results",completedResults.toString()).apply();
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
                     savedWorkflowLog=snapshot;
