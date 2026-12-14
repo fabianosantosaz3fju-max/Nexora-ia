@@ -285,11 +285,38 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
             card.addView(text(created + "  •  Toque para abrir", 11, muted, false));
-            card.setOnClickListener(v -> {
+            Button open = button("ABRIR PROJETO");
+            card.addView(open, new LinearLayout.LayoutParams(-1, 46));
+            open.setOnClickListener(v -> {
                 savedTopic = topic; savedWorkflowLog = log; lastAnswer = log;
                 projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).apply();
                 showPage("Produto");
             });
+            Button remove = button("EXCLUIR");
+            remove.setTextSize(11); remove.setBackground(shape(Color.rgb(85, 38, 48), 12));
+            card.addView(remove, new LinearLayout.LayoutParams(-1, 42));
+            remove.setOnClickListener(v -> deleteProject(topic, created));
+        }
+    }
+    private void deleteProject(String topic, String created) {
+        try {
+            JSONArray current = new JSONArray(projectPrefs.getString("projects_json", "[]"));
+            JSONArray updated = new JSONArray();
+            boolean removed = false;
+            for (int i = 0; i < current.length(); i++) {
+                JSONObject item = current.optJSONObject(i);
+                if (item == null) continue;
+                if (!removed && topic.equals(item.optString("topic")) && created.equals(item.optString("created"))) {
+                    removed = true;
+                    continue;
+                }
+                updated.put(item);
+            }
+            projectPrefs.edit().putString("projects_json", updated.toString()).apply();
+            Toast.makeText(this, removed ? "Projeto excluído desta lista." : "Projeto não encontrado.", Toast.LENGTH_SHORT).show();
+            showPage("Projetos");
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível excluir o projeto.", Toast.LENGTH_SHORT).show();
         }
     }
     private void saveCompletedProject(String topic, String log) {
