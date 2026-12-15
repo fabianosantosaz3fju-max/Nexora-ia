@@ -30,6 +30,18 @@ test("health informa serviço e configuração sem expor segredo", async () => {
   assert.equal(JSON.stringify(data).includes("secret"), false);
 });
 
+test("health confirma rate limit ativo sem expor dados internos", async () => {
+  const response = await worker.fetch(request("/health"), {
+    GEMINI_API_KEY: "chave-nao-exibir",
+    API_RATE_LIMITER: { limit: async () => ({ success: true }) }
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.aiConfigured, true);
+  assert.equal(data.rateLimitConfigured, true);
+  assert.equal(JSON.stringify(data).includes("chave-nao-exibir"), false);
+});
+
 test("rota desconhecida retorna 404", async () => {
   const response = await worker.fetch(request("/nao-existe"));
   assert.equal(response.status, 404);
