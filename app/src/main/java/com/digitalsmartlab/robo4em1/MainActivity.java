@@ -536,14 +536,14 @@ public class MainActivity extends Activity {
 
     private void buildMarketing() {
         heading("Marketing","Crie materiais para divulgar um produto já definido.");
-        chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); root.addView(chatInput);
+        chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); chatInput.setText(projectPrefs.getString("marketing_prompt", "")); root.addView(chatInput);
         Button run = button("GERAR PLANO DE MARKETING"); space(root,8); root.addView(run);
         TextView result = text(projectPrefs.getString("marketing_result", "O resultado aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         run.setOnClickListener(v -> runSingle("Marketing",chatInput.getText().toString(),run,result));
     }
     private void buildSales() {
         heading("Central de vendas","Prepare ofertas e atendimento. Publicação e recebimento de pagamentos ainda exigem plataformas externas.");
-        chatInput = edit("Descreva o produto, preço e o que está incluído...",3); root.addView(chatInput);
+        chatInput = edit("Descreva o produto, preço e o que está incluído...",3); chatInput.setText(projectPrefs.getString("sales_prompt", "")); root.addView(chatInput);
         Button run = button("PREPARAR OFERTA DE VENDA"); space(root,8); root.addView(run);
         TextView result = text(projectPrefs.getString("sales_result", "A oferta aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
@@ -681,6 +681,8 @@ public class MainActivity extends Activity {
     }
     private void runSingle(String agent, String prompt, Button run, TextView output) {
         if (prompt.trim().isEmpty()) { Toast.makeText(this,"Descreva o que precisa primeiro.",Toast.LENGTH_SHORT).show(); return; }
+        if (agent.equals("Marketing")) projectPrefs.edit().putString("marketing_prompt", prompt).apply();
+        else if (agent.equals("Vendedora")) projectPrefs.edit().putString("sales_prompt", prompt).apply();
         run.setEnabled(false); run.setText("TRABALHANDO...");
         network.execute(() -> {
             String answer;
