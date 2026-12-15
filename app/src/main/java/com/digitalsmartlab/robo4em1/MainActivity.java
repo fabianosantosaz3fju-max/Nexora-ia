@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
                 String entry = lines.get(i);
                 boolean isHeading = headings.get(i);
                 float needed = entry.isEmpty() ? 9 : (isHeading ? 25 : 16);
-                if (simulatedY + needed >= pageHeight - 58) {
+                if (simulatedY >= pageHeight - 58) {
                     simulatedPage++;
                     simulatedY = 70;
                 }
