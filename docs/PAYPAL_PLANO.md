@@ -49,7 +49,7 @@ Não criar preços, planos, IDs de produto ou promessas de acesso até essa deci
 - Confirmação de acesso feita pelo servidor, nunca por sinalização local do APK.
 - Revisão final das rotas, logs e tratamento de dados antes de produção.
 
-**Status:** planejamento documentado; integração ainda não implementada. Aguardar a escolha do modelo comercial e a configuração privada da conta/credenciais.
+**Status:** base de persistência local de pedidos e eventos implementada e coberta por testes; checkout, integração PayPal, validação de webhooks, liberação de acesso e rotas públicas ainda não implementados. Aguardar a escolha do modelo comercial e a configuração privada da conta/credenciais.
 
 ## Base de dados preparada
 
@@ -69,7 +69,7 @@ O módulo `src/payments/store.js` prepara operações parametrizadas para o bind
 - `updateWebhookEventStatus`: permite somente estados conhecidos de processamento.
 - `findOrderByPayPalId`: consulta um pedido por ID PayPal usando parâmetro SQL.
 
-O módulo não recebe payload bruto e não valida a assinatura PayPal. A rota de webhook deverá validar a autenticidade com o PayPal antes de chamar `claimWebhookEvent`. Ele ainda não está ligado a rotas públicas nem a um binding D1 no Worker.
+O módulo também inclui `createPendingOrder` e `attachPayPalOrderId`: o primeiro grava um pedido local em estado `created` com valores já definidos no servidor; o segundo associa o ID retornado pelo PayPal e muda o pedido para `pending`, sem liberar acesso. Os testes cobrem validação de valor/moeda/tipo e impedem associação repetida. O módulo não recebe payload bruto e não valida a assinatura PayPal. A rota de webhook deverá validar a autenticidade com o PayPal antes de chamar `claimWebhookEvent`. Ele ainda não está ligado a rotas públicas nem a um binding D1 no Worker.
 
 
 ## Estado da validação do esquema
