@@ -20,6 +20,7 @@ test("health informa serviço e configuração sem expor segredo", async () => {
   assert.equal(data.ok, true);
   assert.equal(data.service, "robo-4-em-1-api");
   assert.equal(data.aiConfigured, true);
+  assert.equal(data.rateLimitConfigured, false);
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
@@ -43,6 +44,38 @@ test("chat sem chave configurada retorna 503", async () => {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ agent: "cerebro", message: "teste" })
   }), {});
+  assert.equal(response.status, 503);
+});
+
+
+test("aplica rate limit por IP quando o binding está configurado", async () => {
+  let receivedKey;
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: {
+      limit: async ({ key }) => { receivedKey = key; return { success: false }; }
+    }
+  });
+  const data = await response.json();
+  assert.equal(receivedKey, "203.0.113.10");
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "60");
+  assert.match(data.error, /Muitas solicitações/);
+});
+
+test("falha fechada se o binding de rate limit apresentar erro", async () => {
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: { limit: async () => { throw new Error("binding indisponível"); } }
+  });
   assert.equal(response.status, 503);
 });
 
