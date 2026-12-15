@@ -5,7 +5,7 @@ Aplicativo Android da Digital Smart Lab com quatro agentes: Criadora, Vendedora,
 ## Aplicativo Android
 - Código principal: `app/src/main/java/com/digitalsmartlab/robo4em1/MainActivity.java`
 - Identificador: `com.digitalsmartlab.robo4em1`
-- Versão atual do projeto: `1.0`
+- Versão atual do projeto: `1.1.0` (versionCode 2)
 - A tela inicial desenha a identidade Digital Smart Lab diretamente no Android.
 
 ## API na nuvem
