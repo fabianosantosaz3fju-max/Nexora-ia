@@ -585,17 +585,29 @@ public class MainActivity extends Activity {
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
     }
     private void buildProjects() {
-        heading("Meus projetos", "Seus projetos concluídos ficam guardados neste aparelho.");
+        heading("Meus projetos", "Acompanhe o que cada projeto já tem e o que ainda precisa de revisão.");
         JSONArray projects;
         try { projects = new JSONArray(projectPrefs.getString("projects_json", "[]")); }
         catch (Exception e) { projects = new JSONArray(); }
         if (projects.length() == 0) {
-            root.addView(text("Ainda não há projetos concluídos. Vá à tela Produto e ligue as quatro IAs para criar o primeiro.", 13, muted, false));
+            root.addView(text("Ainda não há projetos salvos. Vá à tela Produto e ligue as quatro IAs para criar o primeiro.", 13, muted, false));
             Button create = button("CRIAR MEU PRIMEIRO PROJETO");
             space(root, 12); root.addView(create, new LinearLayout.LayoutParams(-1, 54));
             create.setOnClickListener(v -> showPage("Produto"));
             return;
         }
+        int completeCount = 0, reviewCount = 0;
+        for (int i = 0; i < projects.length(); i++) {
+            JSONObject p = projects.optJSONObject(i);
+            if (p == null) continue;
+            if ("Concluído".equals(p.optString("status", ""))) completeCount++;
+            if (!p.optBoolean("reviewed", false)) reviewCount++;
+        }
+        LinearLayout overview = column(); overview.setPadding(13,12,13,12); overview.setBackground(shape(panel,14));
+        overview.addView(text("RESUMO DA BIBLIOTECA",11,purple,true));
+        overview.addView(text(projects.length() + " projetos salvos  •  " + completeCount + " concluídos  •  " + reviewCount + " aguardando revisão",12,white,true));
+        root.addView(overview);
+        space(root,12);
         for (int i = projects.length() - 1; i >= 0; i--) {
             JSONObject item = projects.optJSONObject(i);
             if (item == null) continue;
@@ -605,11 +617,19 @@ public class MainActivity extends Activity {
             final String productContent = item.optString("productContent", "");
             final String created = item.optString("created", "");
             final String projectStatus = item.optString("status", "Concluído");
+            final boolean reviewed = item.optBoolean("reviewed", false);
+            JSONObject results;
+            try { results = new JSONObject(item.optString("agentResults", "{}")); }
+            catch (Exception e) { results = new JSONObject(); }
+            boolean hasProduct = !productContent.trim().isEmpty() || results.has("Criadora");
+            boolean hasMarketing = !item.optString("marketingResult", "").trim().isEmpty() || results.has("Marketing");
+            boolean hasSales = !item.optString("salesResult", "").trim().isEmpty() || results.has("Vendedora");
             LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
-            String reviewLabel = item.optBoolean("reviewed", false) ? "Revisado" : "Revisão pendente";
-            card.addView(text(created + "  •  " + projectStatus + "  •  " + reviewLabel + "  •  Toque para abrir", 11, muted, false));
+            card.addView(text(created + "  •  " + projectStatus, 11, muted, false));
+            card.addView(text((hasProduct ? "✓ Produto" : "○ Produto pendente") + "     " + (hasMarketing ? "✓ Marketing" : "○ Marketing pendente"), 11, hasProduct && hasMarketing ? green : muted, true));
+            card.addView(text((hasSales ? "✓ Vendas" : "○ Vendas pendente") + "     " + (reviewed ? "✓ Revisado" : "○ Revisão pendente"), 11, hasSales && reviewed ? green : muted, true));
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
