@@ -217,8 +217,11 @@ public class MainActivity extends Activity {
                 }
                 JSONObject data = new JSONObject(raw.toString());
                 if (code == 200 && data.optBoolean("ok") && data.optBoolean("aiConfigured")) {
-                    status = "Servidor online • IA configurada";
-                    color = green;
+                    boolean rateLimitActive = data.optBoolean("rateLimitConfigured", false);
+                    status = rateLimitActive
+                        ? "Servidor online • IA configurada • proteção por IP ativa"
+                        : "Servidor online • IA configurada • proteção por IP pendente";
+                    color = rateLimitActive ? green : Color.rgb(255, 190, 90);
                 } else if (code == 200 && data.optBoolean("ok")) {
                     status = "Servidor online • chave da IA não configurada";
                     color = Color.rgb(255, 190, 90);
