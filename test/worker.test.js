@@ -20,6 +20,9 @@ test("health informa serviço e configuração sem expor segredo", async () => {
   assert.equal(data.ok, true);
   assert.equal(data.service, "robo-4-em-1-api");
   assert.equal(data.aiConfigured, true);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
   assert.equal(JSON.stringify(data).includes("secret"), false);
 });
 
