@@ -72,6 +72,6 @@ O módulo `src/payments/store.js` prepara operações parametrizadas para o bind
 O módulo não recebe payload bruto e não valida a assinatura PayPal. A rota de webhook deverá validar a autenticidade com o PayPal antes de chamar `claimWebhookEvent`. Ele ainda não está ligado a rotas públicas nem a um binding D1 no Worker.
 
 
-## Verificação local do esquema (14/12/2026)
+## Estado da validação do esquema
 
-A migração foi executada em uma instância SQLite em memória para verificar sintaxe e criação das três tabelas principais: `payment_orders`, `paypal_webhook_events` e `access_entitlements`. Isso é um teste de sintaxe/estrutura, não substitui aplicar a migração em um banco Cloudflare D1 de teste. O binding remoto, a aplicação real da migração e a integração das rotas continuam pendentes.
+A migração foi criada, mas ainda não há confirmação confiável de execução em SQLite nem em Cloudflare D1. A validação local e a aplicação remota permanecem pendentes; não marcar como testada até executar e registrar o resultado.
