@@ -751,7 +751,7 @@ public class MainActivity extends Activity {
                             savedProductContent = answer;
                             projectPrefs.edit().putString("saved_product_content", answer).apply();
                         }
-                        log.append(answer).append("\\n\\n");
+                        log.append(answer).append("\n\n");
                         throw new Exception("A resposta de " + name + " ficou incompleta por limite de tamanho. A etapa poderá ser refeita ao continuar o projeto.");
                     }
                     if ("Criadora".equals(name)) {
