@@ -193,7 +193,12 @@ export default {
           accessGranted: true
         }, 200);
       } catch {
-        return json({ ok: false, error: "Não foi possível registrar o evento no banco." }, 503);
+        try {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "failed");
+        } catch {
+          // Keep the response generic; PayPal may retry the delivery.
+        }
+        return json({ ok: false, error: "Não foi possível processar o evento PayPal. A entrega poderá ser repetida." }, 503);
       }
     }
 
