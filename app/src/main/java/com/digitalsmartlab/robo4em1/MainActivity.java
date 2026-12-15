@@ -538,14 +538,14 @@ public class MainActivity extends Activity {
         heading("Marketing","Crie materiais para divulgar um produto já definido.");
         chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); root.addView(chatInput);
         Button run = button("GERAR PLANO DE MARKETING"); space(root,8); root.addView(run);
-        TextView result = text("O resultado aparecerá aqui.",12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        TextView result = text(projectPrefs.getString("marketing_result", "O resultado aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         run.setOnClickListener(v -> runSingle("Marketing",chatInput.getText().toString(),run,result));
     }
     private void buildSales() {
         heading("Central de vendas","Prepare ofertas e atendimento. Publicação e recebimento de pagamentos ainda exigem plataformas externas.");
         chatInput = edit("Descreva o produto, preço e o que está incluído...",3); root.addView(chatInput);
         Button run = button("PREPARAR OFERTA DE VENDA"); space(root,8); root.addView(run);
-        TextView result = text("A oferta aparecerá aqui.",12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        TextView result = text(projectPrefs.getString("sales_result", "A oferta aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
     }
     private void buildProjects() {
@@ -687,7 +687,16 @@ public class MainActivity extends Activity {
             try { answer = requestAgent(agentKeyFor(agent),prompt); }
             catch(Exception e) { answer = "Falha ao chamar a IA: " + (e.getMessage()==null ? "erro desconhecido" : e.getMessage()) + ". Verifique a internet e tente novamente."; }
             final String value=answer;
-            runOnUiThread(() -> { output.setText(value); lastAnswer=value; projectPrefs.edit().putString("last_answer",value).apply(); run.setEnabled(true); run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA"); });
+            runOnUiThread(() -> {
+                output.setText(value);
+                lastAnswer=value;
+                SharedPreferences.Editor editor = projectPrefs.edit().putString("last_answer",value);
+                if (agent.equals("Marketing")) editor.putString("marketing_result", value);
+                else if (agent.equals("Vendedora")) editor.putString("sales_result", value);
+                editor.apply();
+                run.setEnabled(true);
+                run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA");
+            });
         });
     }
     private void startWorkflow(Button launch, boolean resume) {
