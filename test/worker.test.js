@@ -94,6 +94,25 @@ test("chat sem chave configurada retorna 503", async () => {
 });
 
 
+test("solicitação inválida não consome cota por IP", async () => {
+  let limiterCalled = false;
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.22" },
+    body: JSON.stringify({ agent: "agente-inexistente", message: "Teste" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: {
+      limit: async () => {
+        limiterCalled = true;
+        return { success: true };
+      }
+    }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(limiterCalled, false);
+});
+
 test("aplica rate limit por IP quando o binding está configurado", async () => {
   let receivedKey;
   const response = await worker.fetch(request("/api/chat", {
