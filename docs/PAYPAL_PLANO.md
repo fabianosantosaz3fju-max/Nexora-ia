@@ -1,0 +1,52 @@
+# Plano de integração PayPal — ROBÔ 4 EM 1
+
+## Objetivo
+
+Preparar pagamentos sem colocar credenciais PayPal no APK, no repositório ou no dispositivo do cliente. A confirmação de compra e a liberação de acesso devem acontecer no servidor.
+
+## Decisão comercial pendente
+
+Antes de implementar checkout, escolher um modelo:
+
+- **Compra única:** o cliente paga uma vez e recebe acesso à versão/entrega definida. É mais simples de testar e administrar.
+- **Assinatura:** o cliente paga periodicamente; o servidor precisa acompanhar ativações, renovações, cancelamentos, pagamentos recusados e expiração.
+  
+Não criar preços, planos, IDs de produto ou promessas de acesso até essa decisão ser aprovada.
+
+## Arquitetura prevista
+
+1. O aplicativo solicita ao Worker a criação de uma ordem ou assinatura.
+2. O Worker usa credenciais privadas guardadas como Secrets no Cloudflare para falar com a API PayPal.
+3. O cliente aprova o pagamento no fluxo oficial do PayPal.
+4. O Worker consulta/captura a transação no servidor e valida o estado retornado pelo PayPal.
+5. Um webhook do PayPal é validado criptograficamente no servidor; eventos repetidos são tratados de forma idempotente.
+6. O servidor registra o direito de acesso do usuário/compra em armazenamento persistente.
+7. O aplicativo consulta o estado do acesso ao abrir e antes de liberar recursos pagos.
+
+## Regras obrigatórias de segurança
+
+- Nunca incluir Client Secret, access token ou webhook secret no APK, no Git ou em mensagens.
+- Não liberar acesso com base apenas em uma tela de sucesso, deep link ou resposta enviada pelo aplicativo.
+- Conferir no servidor o estado final, moeda, valor esperado e identificador da ordem.
+- Validar a assinatura/autenticidade dos webhooks com a API oficial do PayPal.
+- Registrar IDs de eventos/transações processados para evitar duplicidade.
+- Usar Sandbox para testes antes de ativar produção.
+- Não armazenar dados completos de cartão.
+- Definir política de reembolso, cancelamento, suporte e privacidade antes de vender.
+
+## Dependências externas
+
+- Conta PayPal Business habilitada para receber pagamentos no país e moeda escolhidos.
+- Credenciais Sandbox e depois credenciais Live, guardadas como Secrets no Cloudflare.
+- Webhook cadastrado no painel PayPal.
+- Armazenamento persistente no servidor para pedidos, eventos e permissões (avaliar Cloudflare D1).
+- Decisão sobre compra única ou assinatura, preço, moeda e regra de acesso.
+
+## Critérios para considerar concluído
+
+- Testes automatizados para ordem válida, pagamento pendente, pagamento recusado, valor/moeda divergentes, webhook inválido e evento duplicado.
+- Compra e cancelamento testados em Sandbox.
+- Confirmação de acesso feita pelo servidor, nunca por sinalização local do APK.
+- Revisão final das rotas, logs e tratamento de dados antes de produção.
+
+**Status:** planejamento documentado; integração ainda não implementada. Aguardar a escolha do modelo comercial e a configuração privada da conta/credenciais.
