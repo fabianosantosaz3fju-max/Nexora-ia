@@ -145,7 +145,8 @@ export async function createPayPalCheckoutOrder(env, order, fetchImpl = fetch) {
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
-      Prefer: "return=representation"
+      Prefer: "return=representation",
+      "PayPal-Request-Id": localOrderId
     },
     signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
