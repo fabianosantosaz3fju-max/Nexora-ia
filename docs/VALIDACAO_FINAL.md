@@ -1,0 +1,48 @@
+# Validação final — ROBÔ 4 EM 1
+
+Este checklist separa validações automatizadas de verificações que exigem acesso às contas e a um aparelho Android real. Não marcar uma etapa como concluída apenas porque o código foi enviado ao GitHub.
+
+## 1. Compilação Android
+- [ ] Build de depuração concluído com sucesso no GitHub Actions.
+- [ ] Baixar o artefato de depuração somente para testes internos.
+- [ ] Instalar em aparelho Android físico e confirmar abertura, navegação e ausência de encerramentos inesperados.
+- [ ] Verificar área segura: barra de status, recortes de tela e navegação inferior.
+
+## 2. Fluxos do aplicativo
+- [ ] Criar projeto novo e executar cada agente individualmente.
+- [ ] Executar o fluxo completo das quatro IAs.
+- [ ] Confirmar que Marketing e Vendas ficam associados ao projeto correto.
+- [ ] Fechar e reabrir o aplicativo; confirmar restauração do projeto e dos resultados.
+- [ ] Interromper um fluxo em andamento e testar a retomada sem duplicar etapas.
+- [ ] Testar falha de rede, resposta vazia, limite do provedor e nova tentativa.
+- [ ] Exportar PDF curto e longo; conferir páginas, títulos, sumário e conteúdo.
+- [ ] Compartilhar PDF e textos em outro aplicativo.
+- [ ] Excluir projeto e confirmar que ele deixa de aparecer na biblioteca.
+
+## 3. API Cloudflare e Gemini
+- [ ] Publicar manualmente a versão atual de `src/index.js` no Worker `robo-4-em-1-api`.
+- [ ] Manter `GEMINI_API_KEY` somente como Secret no Cloudflare.
+- [ ] Criar o binding de Rate Limiting `API_RATE_LIMITER` com chave por IP e política inicial conservadora.
+- [ ] Consultar `/health` e confirmar `ok: true`, `aiConfigured: true` e `rateLimitConfigured: true`.
+- [ ] Testar os quatro agentes pelo aplicativo, não apenas pelo endpoint de saúde.
+- [ ] Confirmar resposta HTTP 429 ao exceder a política de limite.
+- [ ] Revisar exposição pública, abuso e custos antes de divulgar o endpoint.
+
+## 4. Pagamentos PayPal
+- [ ] Definir o que será vendido: compra única, assinatura ou ambos.
+- [ ] Confirmar conta PayPal Business e país/moeda de recebimento.
+- [ ] Definir preço, descrição, política de reembolso e suporte.
+- [ ] Implementar confirmação de pagamento validada no servidor; nunca confiar apenas no retorno visual do aplicativo.
+- [ ] Testar compra e cancelamento em ambiente Sandbox antes de ativar produção.
+
+## 5. Distribuição
+- [ ] Definir nome do responsável pelo app e dados de suporte/privacidade.
+- [ ] Criar e guardar com segurança a chave de assinatura Android (keystore) e configurar os segredos no GitHub.
+- [ ] Gerar APK/AAB de release assinado; o APK de depuração não é artefato de distribuição.
+- [ ] Testar instalação e atualização da versão assinada.
+- [ ] Fazer revisão final e autorizar a entrega.
+
+## Estado atual conhecido
+- O repositório contém o código Android e o Worker.
+- Os testes automatizados do Worker e builds de depuração têm histórico de sucesso; consultar Actions para o estado mais recente.
+- A publicação atual do Worker, o binding de limite, testes em aparelho físico, conta/fluxo PayPal e assinatura de release exigem ações externas e não são confirmados por um commit.
