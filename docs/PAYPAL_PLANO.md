@@ -75,3 +75,23 @@ O módulo também inclui `createPendingOrder` e `attachPayPalOrderId`: o primeir
 ## Estado da validação do esquema
 
 A migração foi criada, mas ainda não há confirmação confiável de execução em SQLite nem em Cloudflare D1. A validação local e a aplicação remota permanecem pendentes; não marcar como testada até executar e registrar o resultado.
+
+
+## Recepção inicial de webhooks
+
+A rota `POST /api/paypal/webhook` foi adicionada. Ela:
+
+1. Exige JSON e limita o corpo recebido.
+2. Obtém OAuth no servidor usando `PAYPAL_CLIENT_ID` e `PAYPAL_CLIENT_SECRET`.
+3. Envia cabeçalhos de transmissão e o evento recebido ao endpoint oficial de verificação do PayPal.
+4. Recusa eventos cuja resposta não seja `SUCCESS`.
+5. Registra o ID do evento no D1 somente depois da verificação, usando inserção idempotente.
+6. Responde com `202` e sinaliza `processing: "pending"`; entrega duplicada é identificada.
+
+**Limite atual importante:** a rota apenas verifica e registra a entrega. Ela ainda não consulta a captura/ordem no PayPal, não conclui pedidos e não libera/revoga permissões automaticamente. O processamento financeiro precisa buscar o recurso no PayPal, conferir estado, comprador, produto, valor e moeda contra o pedido local, e só então chamar as funções de persistência. O binding `PAYMENTS_DB` e os Secrets ainda precisam ser configurados no Cloudflare. Não cadastrar webhook de produção nem anunciar checkout pronto nesta fase.
+
+Secrets/variáveis esperados no Worker:
+- `PAYPAL_ENV`: `sandbox` ou `live`.
+- `PAYPAL_CLIENT_ID` e `PAYPAL_CLIENT_SECRET`: credenciais do ambiente selecionado.
+- `PAYPAL_WEBHOOK_ID`: ID do webhook cadastrado no mesmo ambiente.
+- `PAYMENTS_DB`: binding para o banco D1.
