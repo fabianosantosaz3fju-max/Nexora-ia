@@ -584,7 +584,15 @@ public class MainActivity extends Activity {
                 currentProjectId = projectId;
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
                 productReviewed = item.optBoolean("reviewed", false);
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", item.optString("agentResults", "{}")).apply();
+                String agentResultsJson = item.optString("agentResults", "{}");
+                String marketingSaved = item.optString("marketingResult", "");
+                String salesSaved = item.optString("salesResult", "");
+                try {
+                    JSONObject agentResults = new JSONObject(agentResultsJson);
+                    if (marketingSaved.isEmpty()) marketingSaved = agentResults.optString("Marketing", "");
+                    if (salesSaved.isEmpty()) salesSaved = agentResults.optString("Vendedora", "");
+                } catch (Exception ignored) { }
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -656,6 +664,8 @@ public class MainActivity extends Activity {
             item.put("log", log);
             item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
+            item.put("marketingResult", projectPrefs.getString("marketing_result", ""));
+            item.put("salesResult", projectPrefs.getString("sales_result", ""));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
             item.put("reviewed", productReviewed);
             if (existingIndex >= 0) projects.put(existingIndex, item);
