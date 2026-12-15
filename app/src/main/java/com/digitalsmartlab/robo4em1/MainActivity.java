@@ -680,7 +680,7 @@ public class MainActivity extends Activity {
                     if (marketingSaved.isEmpty()) marketingSaved = agentResults.optString("Marketing", "");
                     if (salesSaved.isEmpty()) salesSaved = agentResults.optString("Vendedora", "");
                 } catch (Exception ignored) { }
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).putString("marketing_prompt", item.optString("marketingPrompt", "")).putString("sales_prompt", item.optString("salesPrompt", "")).apply();
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).putString("marketing_prompt", item.optString("marketingPrompt", "")).putString("sales_prompt", item.optString("salesPrompt", "")).putBoolean("workflow_in_progress", item.optBoolean("workflowInProgress", false)).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
