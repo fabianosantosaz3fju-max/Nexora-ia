@@ -274,7 +274,8 @@ public class MainActivity extends Activity {
         space(root,8); root.addView(resume,new LinearLayout.LayoutParams(-1,50));
         resume.setOnClickListener(v -> startWorkflow(launch, true));
         space(root,14);
-        workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);\n        if (!workflowRunning && !savedNextAgent.isEmpty()) workflowStatus.setText("Retomada disponível • próxima etapa: " + savedNextAgent);
+        workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);
+        if (!workflowRunning && !savedNextAgent.isEmpty()) workflowStatus.setText("Retomada disponível • próxima etapa: " + savedNextAgent);
         root.addView(workflowStatus);
         workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
@@ -679,7 +680,8 @@ public class MainActivity extends Activity {
                 }
                 currentProjectId = projectId;
                 projectPrefs.edit().putString("current_project_id", projectId).apply();
-                savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;\n                savedNextAgent = item.optString("nextAgent", "");
+                savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
+                savedNextAgent = item.optString("nextAgent", "");
                 productReviewed = item.optBoolean("reviewed", false);
                 String agentResultsJson = item.optString("agentResults", "{}");
                 String marketingSaved = item.optString("marketingResult", "");
