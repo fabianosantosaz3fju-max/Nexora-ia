@@ -6,13 +6,15 @@ import {
   findOrderByPayPalId,
   createPendingOrder,
   attachPayPalOrderId,
-  completeVerifiedOneTimeOrder
+  completeVerifiedOneTimeOrder,
+  revokeVerifiedOneTimeRefund
 } from "../src/payments/store.js";
 
 function fakeDb({ changes = 1, first = null } = {}) {
   const calls = [];
   return {
     calls,
+    async batch(statements) { return statements.map(() => ({ meta: { changes } })); },
     prepare(sql) {
       const call = { sql, values: [] };
       calls.push(call);
@@ -164,5 +166,36 @@ test("recusa captura sem ID, valor inteiro ou moeda válida", async () => {
   await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, amountMinor: 19.9 }), /inteiro positivo/);
   await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, currency: "US" }), /currency inválida/);
   await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, captureId: "" }), /captureId inválido/);
+  assert.equal(db.calls.length, 0);
+});
+
+
+test("estorna compra única e revoga acesso em lote D1", async () => {
+  const db = fakeDb();
+  const result = await revokeVerifiedOneTimeRefund(db, {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: "CAPTURE-1"
+  });
+  assert.deepEqual(result, { orderRefunded: true, entitlementRevoked: true });
+  assert.equal(db.calls.length, 2);
+  assert.match(db.calls[0].sql, /status = 'refunded'/);
+  assert.match(db.calls[0].sql, /status = 'completed'/);
+  assert.deepEqual(db.calls[0].values, ["PAYPAL-ORDER-1", "CAPTURE-1"]);
+  assert.match(db.calls[1].sql, /status = 'revoked'/);
+  assert.match(db.calls[1].sql, /SELECT id FROM payment_orders/);
+  assert.deepEqual(db.calls[1].values, ["PAYPAL-ORDER-1", "CAPTURE-1"]);
+});
+
+test("não marca estorno sem identificadores válidos ou batch D1", async () => {
+  const db = fakeDb();
+  await assert.rejects(() => revokeVerifiedOneTimeRefund(db, {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: ""
+  }), /captureId inválido/);
+  const withoutBatch = { prepare: db.prepare.bind(db) };
+  await assert.rejects(() => revokeVerifiedOneTimeRefund(withoutBatch, {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: "CAPTURE-1"
+  }), /suporte a batch/);
   assert.equal(db.calls.length, 0);
 });
