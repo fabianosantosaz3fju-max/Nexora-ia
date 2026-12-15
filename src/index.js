@@ -94,6 +94,27 @@ export default {
           !Number.isSafeInteger(amountMinor) || amountMinor <= 0 || currency !== "USD") {
         return json({ ok: false, error: "Catálogo de pagamento do servidor não configurado corretamente." }, 503);
       }
+      // Checkout creates external payment orders, so fail closed without an
+      // edge rate limiter and a Cloudflare-provided client IP.
+      if (!env.API_RATE_LIMITER || typeof env.API_RATE_LIMITER.limit !== "function") {
+        return json({ ok: false, error: "Proteção de checkout ainda não foi configurada." }, 503);
+      }
+      const checkoutIp = request.headers.get("CF-Connecting-IP");
+      if (!checkoutIp) {
+        return json({ ok: false, error: "Não foi possível validar a origem do checkout." }, 503);
+      }
+      try {
+        const { success } = await env.API_RATE_LIMITER.limit({ key: `checkout:${checkoutIp}` });
+        if (!success) {
+          const limited = json({ ok: false, error: "Muitas tentativas de checkout. Aguarde e tente novamente." }, 429);
+          const headers = new Headers(limited.headers);
+          headers.set("Retry-After", "60");
+          return new Response(limited.body, { status: 429, headers });
+        }
+      } catch {
+        return json({ ok: false, error: "Proteção de checkout temporariamente indisponível." }, 503);
+      }
+
       const contentType = request.headers.get("content-type") || "";
       if (!contentType.toLowerCase().includes("application/json")) {
         return json({ ok: false, error: "Envie os dados no formato JSON." }, 415);
