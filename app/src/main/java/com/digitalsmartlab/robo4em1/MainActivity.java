@@ -915,8 +915,8 @@ public class MainActivity extends Activity {
     }
 
     private String csvCell(String value) {
-        String safe = value == null ? "" : value.replace("\\r", " ").replace("\\n", " ");
-        return "\\"" + safe.replace("\\"", "\\"\\"") + "\\"";
+        String safe = value == null ? "" : value.replace("\r", " ").replace("\n", " ");
+        return "\"" + safe.replace("\"", "\"\"") + "\"";
     }
 
     private void exportLeadsCsv() {
@@ -926,7 +926,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Cadastre pelo menos um interessado antes de exportar.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            StringBuilder csv = new StringBuilder("\\uFEFFNome;E-mail;Telefone;Interesse;Etapa;Data de cadastro\\n");
+            StringBuilder csv = new StringBuilder("\uFEFFNome;E-mail;Telefone;Interesse;Etapa;Data de cadastro\n");
             for (int i = 0; i < leads.length(); i++) {
                 JSONObject lead = leads.optJSONObject(i);
                 if (lead == null) continue;
@@ -935,7 +935,7 @@ public class MainActivity extends Activity {
                     .append(csvCell(lead.optString("phone"))).append(';')
                     .append(csvCell(lead.optString("interest"))).append(';')
                     .append(csvCell(lead.optString("stage", "Novo"))).append(';')
-                    .append(csvCell(lead.optString("created"))).append('\\n');
+                    .append(csvCell(lead.optString("created"))).append('\n');
             }
             createTextExport(csv.toString(), "clientes_robo_4_em_1.csv");
         } catch (Exception e) {
