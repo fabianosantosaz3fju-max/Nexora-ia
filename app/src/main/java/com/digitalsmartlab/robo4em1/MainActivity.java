@@ -468,6 +468,7 @@ public class MainActivity extends Activity {
         for (int i = projects.length() - 1; i >= 0; i--) {
             JSONObject item = projects.optJSONObject(i);
             if (item == null) continue;
+            final String projectId = item.optString("id", "");
             final String topic = item.optString("topic", "Projeto sem título");
             final String log = item.optString("log", "");
             final String productContent = item.optString("productContent", "");
@@ -487,10 +488,10 @@ public class MainActivity extends Activity {
             Button remove = button("EXCLUIR");
             remove.setTextSize(11); remove.setBackground(shape(Color.rgb(85, 38, 48), 12));
             card.addView(remove, new LinearLayout.LayoutParams(-1, 42));
-            remove.setOnClickListener(v -> deleteProject(topic, created));
+            remove.setOnClickListener(v -> deleteProject(projectId, topic, created));
         }
     }
-    private void deleteProject(String topic, String created) {
+    private void deleteProject(String projectId, String topic, String created) {
         try {
             JSONArray current = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONArray updated = new JSONArray();
@@ -498,7 +499,10 @@ public class MainActivity extends Activity {
             for (int i = 0; i < current.length(); i++) {
                 JSONObject item = current.optJSONObject(i);
                 if (item == null) continue;
-                if (!removed && topic.equals(item.optString("topic")) && created.equals(item.optString("created"))) {
+                boolean sameProject = !projectId.isEmpty()
+                    ? projectId.equals(item.optString("id"))
+                    : topic.equals(item.optString("topic")) && created.equals(item.optString("created"));
+                if (!removed && sameProject) {
                     removed = true;
                     continue;
                 }
@@ -515,6 +519,7 @@ public class MainActivity extends Activity {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONObject item = new JSONObject();
+            item.put("id", String.valueOf(System.currentTimeMillis()));
             item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
