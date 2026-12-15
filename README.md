@@ -32,3 +32,13 @@ O Worker valida método, formato JSON, agente, tamanho da mensagem e limite de 1
 
 ## Custos
 O aplicativo usa ferramentas gratuitas quando disponíveis, mas chamadas ao provedor Gemini podem estar sujeitas a cotas, limites e preços da conta. Conferir o painel do provedor antes de uso contínuo.
+
+
+## Preparação do APK de distribuição assinado
+Foi adicionado o fluxo manual `.github/workflows/android-release.yml`. Ele só gera um APK de release depois que os quatro segredos abaixo forem configurados em **Settings → Secrets and variables → Actions**:
+- `ANDROID_KEYSTORE_BASE64`: arquivo keystore Android codificado em Base64.
+- `ANDROID_KEYSTORE_PASSWORD`: senha do keystore.
+- `ANDROID_KEY_ALIAS`: alias da chave.
+- `ANDROID_KEY_PASSWORD`: senha da chave.
+
+A chave privada deve ser criada e guardada pelo responsável, com cópia de segurança segura. Nunca enviar o keystore ou senhas ao repositório. O fluxo usa um arquivo temporário no runner e tenta removê-lo ao final. Para executar, abrir **Actions → Release assinado ROBÔ 4 EM 1 → Run workflow**. Sem os segredos, o fluxo interrompe a execução intencionalmente. O APK assinado ainda exige instalação e teste em aparelho real antes da distribuição.
