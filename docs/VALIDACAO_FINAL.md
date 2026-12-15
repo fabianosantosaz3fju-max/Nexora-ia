@@ -3,7 +3,7 @@
 Este checklist separa validações automatizadas de verificações que exigem acesso às contas e a um aparelho Android real. Não marcar uma etapa como concluída apenas porque o código foi enviado ao GitHub.
 
 ## 1. Compilação Android
-- [ ] Build de depuração concluído com sucesso no GitHub Actions.
+- [x] Build de depuração concluído com sucesso no GitHub Actions (build #83).
 - [ ] Baixar o artefato de depuração somente para testes internos.
 - [ ] Instalar em aparelho Android físico e confirmar abertura, navegação e ausência de encerramentos inesperados.
 - [ ] Verificar área segura: barra de status, recortes de tela e navegação inferior.
