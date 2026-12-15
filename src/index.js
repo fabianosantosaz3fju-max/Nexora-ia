@@ -84,23 +84,6 @@ export default {
       return json({ ok: false, error: "Rota não encontrada." }, 404);
     }
 
-    // O binding API_RATE_LIMITER deve ser criado no Cloudflare antes da liberação pública.
-    // Sem binding, a API continua funcionando, mas não possui limite por IP.
-    if (env.API_RATE_LIMITER) {
-      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-      try {
-        const { success } = await env.API_RATE_LIMITER.limit({ key: clientIp });
-        if (!success) {
-          const limited = json({ ok: false, error: "Muitas solicitações. Aguarde um minuto e tente novamente." }, 429);
-          const headers = new Headers(limited.headers);
-          headers.set("Retry-After", "60");
-          return new Response(limited.body, { status: 429, headers });
-        }
-      } catch {
-        return json({ ok: false, error: "Proteção temporariamente indisponível. Tente novamente mais tarde." }, 503);
-      }
-    }
-
     if (!env.GEMINI_API_KEY) {
       return json({ ok: false, error: "A chave da IA ainda não foi configurada no servidor." }, 503);
     }
@@ -143,6 +126,23 @@ export default {
     }
     if (!message || message.length > 8000) {
       return json({ ok: false, error: "A mensagem deve ter entre 1 e 8.000 caracteres." }, 400);
+    }
+
+    // Só solicitações válidas consomem a cota por IP.
+    // O binding deve ser configurado no Cloudflare antes da liberação pública.
+    if (env.API_RATE_LIMITER) {
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      try {
+        const { success } = await env.API_RATE_LIMITER.limit({ key: clientIp });
+        if (!success) {
+          const limited = json({ ok: false, error: "Muitas solicitações. Aguarde um minuto e tente novamente." }, 429);
+          const headers = new Headers(limited.headers);
+          headers.set("Retry-After", "60");
+          return new Response(limited.body, { status: 429, headers });
+        }
+      } catch {
+        return json({ ok: false, error: "Proteção temporariamente indisponível. Tente novamente mais tarde." }, 503);
+      }
     }
 
     const agent = AGENTS[agentKey];
