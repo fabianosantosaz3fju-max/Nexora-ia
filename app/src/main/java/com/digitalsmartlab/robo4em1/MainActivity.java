@@ -334,7 +334,12 @@ public class MainActivity extends Activity {
             android.graphics.Canvas coverCanvas = cover.getCanvas();
             coverCanvas.drawRect(0, 0, pageWidth, pageHeight, background);
             coverCanvas.drawRect(0, 0, pageWidth, 13, accent);
-            coverCanvas.drawText("ROBÔ 4 EM 1", margin, 105, section);
+            coverCanvas.drawText("DIGITAL SMART LAB", margin, 82, section);
+            Paint coverLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
+            coverLabel.setColor(Color.rgb(125, 112, 145));
+            coverLabel.setTextSize(9f);
+            coverLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            coverCanvas.drawText("ROBÔ 4 EM 1  •  MATERIAL DIGITAL", margin, 112, coverLabel);
             String coverTitle = savedTopic == null || savedTopic.trim().isEmpty() ? "Produto digital" : savedTopic.trim();
             ArrayList<String> coverLines = new ArrayList<>();
             String pending = coverTitle;
@@ -359,6 +364,12 @@ public class MainActivity extends Activity {
             subtitle.setTextSize(12f);
             coverCanvas.drawText("Material desenvolvido com apoio de inteligência artificial", margin, coverY + 24, subtitle);
             coverCanvas.drawRect(margin, coverY + 58, margin + 90, coverY + 62, accent);
+            Paint meta = new Paint(Paint.ANTI_ALIAS_FLAG);
+            meta.setColor(Color.rgb(112, 100, 132));
+            meta.setTextSize(10f);
+            String createdLabel = "Edição inicial  •  " + new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(new java.util.Date());
+            coverCanvas.drawText(createdLabel, margin, coverY + 91, meta);
+            coverCanvas.drawText("MATERIAL PARA REVISÃO", margin, pageHeight - 102, section);
             coverCanvas.drawText("Revise o conteúdo e valide as informações antes de publicar.", margin, pageHeight - 82, footer);
             coverCanvas.drawText("Digital Smart Lab • Robô 4 em 1", margin, pageHeight - 60, footer);
             document.finishPage(cover);
@@ -402,8 +413,9 @@ public class MainActivity extends Activity {
                 android.graphics.Canvas canvas = page.getCanvas();
                 canvas.drawRect(0, 0, pageWidth, pageHeight, background);
                 canvas.drawRect(0, 0, pageWidth, 7, accent);
-                canvas.drawText("PROJETO: " + coverTitle, margin, 34, footer);
-                float y = 68;
+                canvas.drawText("DIGITAL SMART LAB  /  " + coverTitle, margin, 34, footer);
+                canvas.drawLine(margin, 45, pageWidth - margin, 45, footer);
+                float y = 70;
                 while (index < lines.size() && y < pageHeight - 58) {
                     String line = lines.get(index);
                     boolean isHeading = headings.get(index);
@@ -414,8 +426,18 @@ public class MainActivity extends Activity {
                         canvas.drawText(line, margin, y, section);
                         y += 20;
                     } else {
-                        canvas.drawText(line, margin, y, body);
-                        y += 15;
+                        float textX = margin;
+                        String displayLine = line;
+                        if (line.startsWith("• ") || line.startsWith("- ")) {
+                            textX += 10;
+                            canvas.drawText("•", margin + 1, y, section);
+                            displayLine = line.substring(2);
+                        } else if (line.startsWith("  ")) {
+                            textX += 10;
+                            displayLine = line.trim();
+                        }
+                        canvas.drawText(displayLine, textX, y, body);
+                        y += 16;
                     }
                     index++;
                 }
