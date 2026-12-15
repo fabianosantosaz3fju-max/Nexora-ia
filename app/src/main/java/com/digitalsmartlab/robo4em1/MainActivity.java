@@ -121,10 +121,10 @@ public class MainActivity extends Activity {
         });
         shell.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav = row(); nav.setPadding(5,5,5,5); nav.setBackgroundColor(panel);
-        String[] tabs = {"Início","Produto","Marketing","Vendas","Equipe"};
+        String[] tabs = {"Início","Produto","Marketing","Vendas","Equipe","Projetos"};
         for (String tab : tabs) {
             Button b = new Button(this); b.setText(tab); b.setAllCaps(false); b.setTextSize(10);
-            b.setTextColor(page.equals(tab) ? white : muted); b.setBackgroundColor(Color.TRANSPARENT);
+            b.setTextColor(page.equals(tab) ? white : muted); b.setTextSize(9); b.setBackgroundColor(Color.TRANSPARENT);
             nav.addView(b,new LinearLayout.LayoutParams(0,52,1)); b.setOnClickListener(v -> showPage(tab));
         }
         shell.addView(nav,new LinearLayout.LayoutParams(-1,-2)); setContentView(shell);
