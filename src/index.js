@@ -1,5 +1,5 @@
-import { getPayPalCapture, verifyPayPalWebhook } from "./payments/paypal.js";
-import { claimWebhookEvent, completeVerifiedOneTimeOrder, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
+import { createPayPalCheckoutOrder, getPayPalCapture, verifyPayPalWebhook } from "./payments/paypal.js";
+import { attachPayPalOrderId, claimWebhookEvent, completeVerifiedOneTimeOrder, createPendingOrder, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
 
 const AGENTS = {
   criadora: {
@@ -81,6 +81,74 @@ export default {
         aiConfigured: Boolean(env.GEMINI_API_KEY),
         rateLimitConfigured: Boolean(env.API_RATE_LIMITER)
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/paypal/orders") {
+      if (!env.PAYMENTS_DB || typeof env.PAYMENTS_DB.prepare !== "function") {
+        return json({ ok: false, error: "Banco de pagamentos ainda não configurado." }, 503);
+      }
+      const productCode = env.PAYMENT_PRODUCT_CODE;
+      const amountMinor = Number(env.PAYMENT_AMOUNT_MINOR);
+      const currency = String(env.PAYMENT_CURRENCY || "USD").toUpperCase();
+      if (typeof productCode !== "string" || !productCode.trim() ||
+          !Number.isSafeInteger(amountMinor) || amountMinor <= 0 || currency !== "USD") {
+        return json({ ok: false, error: "Catálogo de pagamento do servidor não configurado corretamente." }, 503);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return json({ ok: false, error: "Envie os dados no formato JSON." }, 415);
+      }
+      let rawBody;
+      try {
+        rawBody = await readBodyLimited(request, 4096);
+      } catch (error) {
+        return json({ ok: false, error: "Corpo da solicitação inválido ou muito grande." }, error?.message === "BODY_TOO_LARGE" ? 413 : 400);
+      }
+      let body;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return json({ ok: false, error: "JSON inválido." }, 400);
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          typeof body.buyerToken !== "string" || !/^[a-f0-9]{64}$/i.test(body.buyerToken) ||
+          (body.productCode !== undefined && body.productCode !== productCode)) {
+        return json({ ok: false, error: "Identificador de comprador ou produto inválido." }, 400);
+      }
+
+      try {
+        // Guest identity is a 256-bit client-held bearer secret. Only its hash
+        // is persisted; never accept a buyer_id directly from the request.
+        const tokenBytes = new TextEncoder().encode(body.buyerToken.toLowerCase());
+        const digest = await crypto.subtle.digest("SHA-256", tokenBytes);
+        const buyerId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+        const localOrderId = crypto.randomUUID();
+        await createPendingOrder(env.PAYMENTS_DB, {
+          id: localOrderId,
+          purchaseType: "one_time",
+          productCode,
+          buyerId,
+          amountMinor,
+          currency
+        });
+        const paypalOrder = await createPayPalCheckoutOrder(env, {
+          localOrderId,
+          amountMinor,
+          currency
+        });
+        const attached = await attachPayPalOrderId(env.PAYMENTS_DB, localOrderId, paypalOrder.id);
+        if (!attached) {
+          return json({ ok: false, error: "Ordem criada, mas não foi possível vinculá-la ao pedido local. Suporte necessário." }, 503);
+        }
+        return json({
+          ok: true,
+          orderId: localOrderId,
+          approvalUrl: paypalOrder.approvalUrl,
+          status: "pending"
+        }, 201);
+      } catch {
+        return json({ ok: false, error: "Não foi possível criar o pedido PayPal. Tente novamente." }, 502);
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/api/paypal/webhook") {
