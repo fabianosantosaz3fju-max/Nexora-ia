@@ -42,6 +42,37 @@ test("health confirma rate limit ativo sem expor dados internos", async () => {
   assert.equal(JSON.stringify(data).includes("chave-nao-exibir"), false);
 });
 
+test("health não consome cota do rate limiter", async () => {
+  let limiterCalled = false;
+  const response = await worker.fetch(request("/health"), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: {
+      limit: async () => {
+        limiterCalled = true;
+        return { success: false };
+      }
+    }
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.rateLimitConfigured, true);
+  assert.equal(limiterCalled, false);
+});
+
+test("preflight CORS não consome cota do rate limiter", async () => {
+  let limiterCalled = false;
+  const response = await worker.fetch(request("/api/chat", { method: "OPTIONS" }), {
+    API_RATE_LIMITER: {
+      limit: async () => {
+        limiterCalled = true;
+        return { success: false };
+      }
+    }
+  });
+  assert.equal(response.status, 204);
+  assert.equal(limiterCalled, false);
+});
+
 test("rota desconhecida retorna 404", async () => {
   const response = await worker.fetch(request("/nao-existe"));
   assert.equal(response.status, 404);
