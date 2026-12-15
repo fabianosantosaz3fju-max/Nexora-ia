@@ -571,15 +571,32 @@ public class MainActivity extends Activity {
     private void saveCompletedProject(String topic, String log) {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
-            JSONObject item = new JSONObject();
-            currentProjectId = String.valueOf(System.currentTimeMillis());
-            item.put("id", currentProjectId);
-            item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
+            JSONObject item = null;
+            int existingIndex = -1;
+            if (!currentProjectId.isEmpty()) {
+                for (int i = projects.length() - 1; i >= 0; i--) {
+                    JSONObject candidate = projects.optJSONObject(i);
+                    if (candidate != null && currentProjectId.equals(candidate.optString("id"))) {
+                        item = candidate;
+                        existingIndex = i;
+                        break;
+                    }
+                }
+            }
+            if (item == null) {
+                currentProjectId = String.valueOf(System.currentTimeMillis());
+                item = new JSONObject();
+                item.put("id", currentProjectId);
+                item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
+            }
+            item.put("topic", topic);
+            item.put("log", log);
+            item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
             item.put("reviewed", productReviewed);
-            item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
-            projects.put(item);
+            if (existingIndex >= 0) projects.put(existingIndex, item);
+            else projects.put(item);
             while (projects.length() > 30) projects.remove(0);
             projectPrefs.edit().putString("projects_json", projects.toString()).apply();
         } catch (Exception ignored) { }
