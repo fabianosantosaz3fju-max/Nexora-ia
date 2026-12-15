@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
         root.addView(launch,new LinearLayout.LayoutParams(-1,58));
         launch.setOnClickListener(v -> startWorkflow(launch, false));
         Button resume = button("↻  CONTINUAR PROJETO INTERROMPIDO");
-        boolean canResume = savedWorkflowLog.contains("Falha na etapa");
+        boolean canResume = !savedTopic.trim().isEmpty() && (savedWorkflowLog.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false));
         resume.setEnabled(canResume && !workflowRunning);
         space(root,8); root.addView(resume,new LinearLayout.LayoutParams(-1,50));
         resume.setOnClickListener(v -> startWorkflow(launch, true));
@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("marketingResult", projectPrefs.getString("marketing_result", ""));
             item.put("salesResult", projectPrefs.getString("sales_result", ""));
-            item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
+            item.put("status", (log.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false)) ? "Parcial — revisar" : "Concluído");
             item.put("reviewed", productReviewed);
             if (existingIndex >= 0) projects.put(existingIndex, item);
             else projects.put(item);
@@ -791,11 +791,12 @@ public class MainActivity extends Activity {
         if (workflowRunning) return;
         String topic = productInput.getText().toString().trim();
         if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
-        if (resume && (!topic.equals(savedTopic) || !savedWorkflowLog.contains("Falha na etapa"))) {
+        if (resume && (!topic.equals(savedTopic) || !(savedWorkflowLog.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false)))) {
             Toast.makeText(this,"Abra um projeto interrompido para continuar.",Toast.LENGTH_SHORT).show();
             return;
         }
         workflowRunning=true; savedTopic=topic;
+        projectPrefs.edit().putBoolean("workflow_in_progress", true).apply();
         if (!resume) {
             currentProjectId = "";
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
@@ -835,6 +836,7 @@ public class MainActivity extends Activity {
                 final String progressLog=log.toString()+"\n⏳ "+name+" está trabalhando...";
                 savedWorkflowLog=progressLog;
                 projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
+                saveCompletedProject(topic, progressLog);
                 runOnUiThread(() -> { workflowStatus.setText("IA trabalhando: "+name); workflowLog.setText(progressLog); });
                 try {
                     String prompt = step[1] + "\n\nCONTEXTO ACUMULADO DA OPERAÇÃO:\n";
@@ -865,6 +867,7 @@ public class MainActivity extends Activity {
                     final String snapshot=log.toString();
                     savedWorkflowLog=snapshot;
                     projectPrefs.edit().putString("saved_workflow_log",snapshot).apply();
+                    saveCompletedProject(topic, snapshot);
                     runOnUiThread(() -> workflowLog.setText(snapshot));
                 } catch(Exception e) {
                     ok=false; log.append("\nFalha na etapa ").append(name).append(": ").append(e.getMessage());
@@ -872,7 +875,7 @@ public class MainActivity extends Activity {
                 }
             }
             final String finalLog=log.toString(); final boolean completed=ok;
-            projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).apply();
+            projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).putBoolean("workflow_in_progress", false).apply();
             saveCompletedProject(topic, finalLog);
             runOnUiThread(() -> {
                 workflowLog.setText(finalLog);
