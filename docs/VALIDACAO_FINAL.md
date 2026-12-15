@@ -42,6 +42,12 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [ ] Testar instalação e atualização da versão assinada.
 - [ ] Fazer revisão final e autorizar a entrega.
 
+## Validações automatizadas já realizadas
+- [x] Build Android de depuração #82 aprovado no GitHub Actions.
+- [x] Testes automatizados da API #12, #13, #14, #15 e #16 aprovados.
+- [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
+- [x] Fluxo de release assinado criado com validação de segredos, keystore e alias antes da compilação.
+
 ## Estado atual conhecido
 - O repositório contém o código Android e o Worker.
 - Os testes automatizados do Worker e builds de depuração têm histórico de sucesso; consultar Actions para o estado mais recente.
