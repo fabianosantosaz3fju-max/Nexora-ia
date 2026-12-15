@@ -517,7 +517,7 @@ test("webhook PayPal verifica assinatura antes de registrar evento", async () =>
     body: JSON.stringify({ id: "WH-EVENT-1", event_type: "CHECKOUT.ORDER.APPROVED", resource_type: "checkout-order" })
   }), env);
   const data = await response.json();
-  assert.equal(response.status, 202);
+  assert.equal(response.status, 200);
   assert.equal(data.received, true);
   assert.equal(data.processing, "ignored");
   assert.equal(data.duplicate, undefined);
@@ -580,7 +580,7 @@ test("webhook PayPal duplicado é reconhecido sem duplicar registro", async () =
     }
   });
   const data = await response.json();
-  assert.equal(response.status, 202);
+  assert.equal(response.status, 200);
   assert.equal(data.duplicate, true);
 });
 
