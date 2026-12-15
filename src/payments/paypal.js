@@ -87,3 +87,33 @@ export async function verifyPayPalWebhook(env, headers, event, fetchImpl = fetch
   const result = await response.json();
   return result?.verification_status === "SUCCESS";
 }
+
+
+/**
+ * Fetches a capture directly from PayPal. Never trust the webhook resource as
+ * the source of payment status or amount.
+ */
+export async function getPayPalCapture(env, captureId, fetchImpl = fetch) {
+  const base = paypalBase(env);
+  const id = required(captureId, "captureId");
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(id)) {
+    throw new TypeError("captureId inválido.");
+  }
+  const token = await getPayPalAccessToken(env, fetchImpl);
+  const response = await fetchImpl(
+    `${base}/v2/payments/captures/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Consulta de captura PayPal falhou (HTTP ${response.status}).`);
+  }
+  const capture = await response.json();
+  if (!capture || typeof capture !== "object" || Array.isArray(capture)) {
+    throw new Error("PayPal retornou uma captura inválida.");
+  }
+  return capture;
+}
