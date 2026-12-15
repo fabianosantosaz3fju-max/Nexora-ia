@@ -626,6 +626,7 @@ test("checkout cria pedido com preço do servidor e identidade anônima em hash"
     PAYMENT_PRODUCT_CODE: "digital-guide",
     PAYMENT_AMOUNT_MINOR: "2599",
     PAYMENT_CURRENCY: "USD",
+    API_RATE_LIMITER: { async limit() { return { success: true }; } },
     PAYPAL_ENV: "sandbox",
     PAYPAL_CLIENT_ID: "client",
     PAYPAL_CLIENT_SECRET: "secret",
@@ -635,7 +636,7 @@ test("checkout cria pedido com preço do servidor e identidade anônima em hash"
   const buyerToken = "a".repeat(64);
   const response = await worker.fetch(request("/api/paypal/orders", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
     body: JSON.stringify({ buyerToken, productCode: "digital-guide", amountMinor: 1 })
   }), env);
   const data = await response.json();
@@ -664,17 +665,18 @@ test("checkout recusa comprador inválido e catálogo ausente sem chamar PayPal"
     PAYMENTS_DB: { prepare() { throw new Error("não deve acessar D1"); } },
     PAYPAL_ENV: "sandbox",
     PAYPAL_CLIENT_ID: "client",
-    PAYPAL_CLIENT_SECRET: "secret"
+    PAYPAL_CLIENT_SECRET: "secret",
+    API_RATE_LIMITER: { async limit() { return { success: true }; } }
   };
   const noCatalog = await worker.fetch(request("/api/paypal/orders", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
     body: JSON.stringify({ buyerToken: "a".repeat(64) })
   }), base);
   assert.equal(noCatalog.status, 503);
   const invalidBuyer = await worker.fetch(request("/api/paypal/orders", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
     body: JSON.stringify({ buyerToken: "short" })
   }), {
     ...base,
