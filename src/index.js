@@ -1,5 +1,5 @@
-import { verifyPayPalWebhook } from "./payments/paypal.js";
-import { claimWebhookEvent } from "./payments/store.js";
+import { getPayPalCapture, verifyPayPalWebhook } from "./payments/paypal.js";
+import { claimWebhookEvent, completeVerifiedOneTimeOrder, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
 
 const AGENTS = {
   criadora: {
@@ -127,12 +127,71 @@ export default {
           event_type: event.event_type,
           resource_type: event.resource_type
         });
+        if (!firstDelivery) {
+          return json({ ok: true, received: true, duplicate: true }, 200);
+        }
+
+        // Only completed one-time captures are eligible for automatic fulfillment.
+        // All other event types remain explicitly ignored until their lifecycle
+        // (refunds/subscriptions) has its own server-side verification path.
+        if (event.event_type !== "PAYMENT.CAPTURE.COMPLETED") {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "ignored");
+          return json({ ok: true, received: true, processing: "ignored" }, 200);
+        }
+
+        const captureId = event?.resource?.id;
+        if (typeof captureId !== "string" || !captureId.trim()) {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "failed");
+          return json({ ok: false, error: "Evento não contém ID de captura válido." }, 400);
+        }
+
+        // Fetch the authoritative capture record from PayPal; never trust the
+        // amount/status/order identifiers supplied only in the webhook payload.
+        const capture = await getPayPalCapture(env, captureId);
+        const paypalOrderId = capture?.supplementary_data?.related_ids?.order_id;
+        const amountValue = capture?.amount?.value;
+        const currency = capture?.amount?.currency_code;
+        if (capture?.id !== captureId || capture?.status !== "COMPLETED" ||
+            typeof paypalOrderId !== "string" || !paypalOrderId ||
+            currency !== "USD" || typeof amountValue !== "string" ||
+            !/^\\d+(?:\\.\\d{1,2})?$/.test(amountValue)) {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "failed");
+          return json({ ok: false, error: "Captura PayPal não passou nas verificações de pagamento." }, 422);
+        }
+
+        const localOrder = await findOrderByPayPalId(env.PAYMENTS_DB, paypalOrderId);
+        if (!localOrder || localOrder.purchase_type !== "one_time") {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "ignored");
+          return json({ ok: true, received: true, processing: "ignored" }, 200);
+        }
+
+        const [whole, fraction = ""] = amountValue.split(".");
+        const amountMinor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+        if (!Number.isSafeInteger(amountMinor) || amountMinor !== Number(localOrder.amount_minor) ||
+            localOrder.currency !== currency) {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "failed");
+          return json({ ok: false, error: "Valor ou moeda da captura não corresponde ao pedido." }, 422);
+        }
+
+        await completeVerifiedOneTimeOrder(env.PAYMENTS_DB, {
+          paypalOrderId,
+          captureId,
+          amountMinor,
+          currency
+        });
+        const confirmedOrder = await findOrderByPayPalId(env.PAYMENTS_DB, paypalOrderId);
+        if (!confirmedOrder || confirmedOrder.status !== "completed" ||
+            confirmedOrder.paypal_capture_id !== captureId) {
+          await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "failed");
+          return json({ ok: false, error: "Não foi possível confirmar a conclusão do pedido." }, 503);
+        }
+        await updateWebhookEventStatus(env.PAYMENTS_DB, event.id, "processed");
         return json({
           ok: true,
           received: true,
-          duplicate: !firstDelivery,
-          processing: "pending"
-        }, 202);
+          processing: "processed",
+          accessGranted: true
+        }, 200);
       } catch {
         return json({ ok: false, error: "Não foi possível registrar o evento no banco." }, 503);
       }
