@@ -539,6 +539,8 @@ public class MainActivity extends Activity {
         chatInput = edit("Descreva o produto e o público que deseja alcançar...",3); chatInput.setText(projectPrefs.getString("marketing_prompt", "")); root.addView(chatInput);
         Button run = button("GERAR PLANO DE MARKETING"); space(root,8); root.addView(run);
         TextView result = text(projectPrefs.getString("marketing_result", "O resultado aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        Button copy = button("COPIAR MATERIAL DE MARKETING"); space(root,8); root.addView(copy);
+        copy.setOnClickListener(v -> copyText(result.getText().toString(), "Material de marketing copiado."));
         run.setOnClickListener(v -> runSingle("Marketing",chatInput.getText().toString(),run,result));
     }
     private void buildSales() {
@@ -546,6 +548,8 @@ public class MainActivity extends Activity {
         chatInput = edit("Descreva o produto, preço e o que está incluído...",3); chatInput.setText(projectPrefs.getString("sales_prompt", "")); root.addView(chatInput);
         Button run = button("PREPARAR OFERTA DE VENDA"); space(root,8); root.addView(run);
         TextView result = text(projectPrefs.getString("sales_result", "A oferta aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
+        Button copy = button("COPIAR OFERTA DE VENDA"); space(root,8); root.addView(copy);
+        copy.setOnClickListener(v -> copyText(result.getText().toString(), "Oferta de venda copiada."));
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
     }
     private void buildProjects() {
@@ -678,6 +682,17 @@ public class MainActivity extends Activity {
         LinearLayout c=column(); c.setPadding(14,12,14,12); c.setBackground(shape(panel,14));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=7; root.addView(c,p);
         c.addView(text(name,15,white,true)); c.addView(text(desc,12,muted,false));
+    }
+    private void copyText(String value, String message) {
+        if (value == null || value.trim().isEmpty() || value.equals("O resultado aparecerá aqui.") || value.equals("A oferta aparecerá aqui.")) {
+            Toast.makeText(this, "Ainda não há conteúdo para copiar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("ROBÔ 4 EM 1", value));
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
     }
     private void runSingle(String agent, String prompt, Button run, TextView output) {
         if (prompt.trim().isEmpty()) { Toast.makeText(this,"Descreva o que precisa primeiro.",Toast.LENGTH_SHORT).show(); return; }
