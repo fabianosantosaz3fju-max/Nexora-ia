@@ -173,7 +173,7 @@ export async function createPayPalCheckoutOrder(env, order, fetchImpl = fetch) {
     throw new Error("PayPal não retornou ID e link de aprovação válidos.");
   }
   const parsedApproval = new URL(approvalUrl);
-  const allowedHost = env.PAYPAL_ENV === "sandbox"
+  const allowedHost = String(env.PAYPAL_ENV).toLowerCase() === "sandbox"
     ? "www.sandbox.paypal.com"
     : "www.paypal.com";
   if (parsedApproval.protocol !== "https:" || parsedApproval.hostname !== allowedHost) {
