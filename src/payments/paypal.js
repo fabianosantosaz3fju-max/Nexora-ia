@@ -125,7 +125,6 @@ export async function getPayPalCapture(env, captureId, fetchImpl = fetch) {
  */
 export async function createPayPalCheckoutOrder(env, order, fetchImpl = fetch) {
   const base = paypalBase(env);
-  const token = await getPayPalAccessToken(env, fetchImpl);
   const localOrderId = required(order?.localOrderId, "localOrderId");
   const amountMinor = order?.amountMinor;
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
@@ -139,6 +138,7 @@ export async function createPayPalCheckoutOrder(env, order, fetchImpl = fetch) {
     const parsed = new URL(value);
     if (parsed.protocol !== "https:") throw new TypeError("URLs de retorno PayPal devem usar HTTPS.");
   }
+  const token = await getPayPalAccessToken(env, fetchImpl);
   const amount = (amountMinor / 100).toFixed(2);
   const response = await fetchImpl(`${base}/v2/checkout/orders`, {
     method: "POST",
