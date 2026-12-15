@@ -7,14 +7,16 @@ import {
   createPendingOrder,
   attachPayPalOrderId,
   completeVerifiedOneTimeOrder,
-  revokeVerifiedOneTimeRefund
+  revokeVerifiedOneTimeRefund,
+  findActiveEntitlement
 } from "../src/payments/store.js";
 
 function fakeDb({ changes = 1, first = null } = {}) {
   const calls = [];
   return {
     calls,
-    async batch(statements) { return statements.map(() => ({ meta: { changes } })); },
+    batchCalls: 0,
+    async batch(statements) { this.batchCalls += 1; return statements.map(() => ({ meta: { changes } })); },
     prepare(sql) {
       const call = { sql, values: [] };
       calls.push(call);
@@ -132,7 +134,7 @@ test("conclui compra única e cria permissão somente com dados de captura verif
     amountMinor: 1990,
     currency: "usd"
   });
-  assert.deepEqual(result, { orderCompleted: true, entitlementCreated: true });
+  assert.deepEqual(result, { orderCompleted: true, entitlementCreated: true });\n  assert.equal(db.batchCalls, 1, "pedido e permissão devem ser gravados em lote atômico");
   assert.match(db.calls[0].sql, /status = 'pending'/);
   assert.match(db.calls[0].sql, /purchase_type = 'one_time'/);
   assert.match(db.calls[0].sql, /amount_minor = \?/);
@@ -197,5 +199,25 @@ test("não marca estorno sem identificadores válidos ou batch D1", async () => 
     paypalOrderId: "PAYPAL-ORDER-1",
     captureId: "CAPTURE-1"
   }), /suporte a batch/);
+  assert.equal(db.calls.length, 0);
+});
+
+
+test("consulta permissão ativa por comprador autenticado e produto", async () => {
+  const expected = { id: "ent-1", buyer_id: "buyer-1", product_code: "pro", status: "active" };
+  const db = fakeDb({ first: expected });
+  assert.deepEqual(await findActiveEntitlement(db, "buyer-1", "pro"), expected);
+  assert.match(db.calls[0].sql, /buyer_id = \?/);
+  assert.match(db.calls[0].sql, /product_code = \?/);
+  assert.match(db.calls[0].sql, /status = 'active'/);
+  assert.match(db.calls[0].sql, /starts_at <=/);
+  assert.match(db.calls[0].sql, /ends_at IS NULL OR ends_at >/);
+  assert.deepEqual(db.calls[0].values, ["buyer-1", "pro"]);
+});
+
+test("consulta de acesso rejeita identidade ou produto vazios", async () => {
+  const db = fakeDb();
+  await assert.rejects(() => findActiveEntitlement(db, "", "pro"), /buyerId inválido/);
+  await assert.rejects(() => findActiveEntitlement(db, "buyer-1", ""), /productCode inválido/);
   assert.equal(db.calls.length, 0);
 });
