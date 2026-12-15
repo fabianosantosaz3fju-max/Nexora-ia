@@ -47,12 +47,12 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 
 
 - [x] Esquema inicial D1 para pedidos, eventos PayPal e permissões criado em `migrations/0001_payments_and_entitlements.sql`.
-- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`.
+- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`. (A sintaxe foi verificada em SQLite local; D1 real ainda pendente.)
 - [ ] Implementar e testar endpoints PayPal, validação de webhooks e consulta de permissões; o esquema sozinho não habilita pagamentos.
 
 ## Validações automatizadas já realizadas
-- [x] Build Android de depuração #82 aprovado no GitHub Actions (execução `49431066710`).
-- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.
+- [x] Build Android de depuração #83 aprovado no GitHub Actions (execução `49433185956`).
+- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.\n- [ ] Testes da camada de persistência PayPal: execuções #23 e #24 foram iniciadas/encaminhadas, mas ainda não há conclusão confirmada.
 - [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
 - [x] Testes confirmam que `/health`, preflight CORS e solicitações inválidas não consomem cota por IP.
 - [x] Testes confirmam que a API bloqueia com HTTP 503 se o IP não estiver disponível com rate limit ativo ou se o rate limiter falhar, sem chamar o Gemini.
@@ -62,6 +62,6 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [x] Build Android #83 concluído integralmente com sucesso no GitHub Actions (execução `49433185956`).
 
 ## Estado atual conhecido
-- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração ainda exigem execução na conta Cloudflare.\n- O repositório contém o código Android e o Worker.
+- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração ainda exigem execução na conta Cloudflare.\n- Teste local em SQLite em memória confirmou que a migração cria as três tabelas principais; isso não substitui teste no Cloudflare D1.\n- O repositório contém o código Android e o Worker.
 - Os testes automatizados do Worker e builds de depuração têm histórico de sucesso; consultar Actions para o estado mais recente.
 - A publicação atual do Worker, o binding de limite, testes em aparelho físico, conta/fluxo PayPal e assinatura de release exigem ações externas e não são confirmados por um commit.
