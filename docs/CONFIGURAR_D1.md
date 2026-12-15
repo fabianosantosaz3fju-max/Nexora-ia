@@ -1,6 +1,6 @@
 # Configuração do Cloudflare D1 — ROBÔ 4 EM 1
 
-Este guia prepara o banco sem inventar IDs nem colocar credenciais no repositório. A configuração é manual na conta Cloudflare do responsável.
+Este guia prepara o banco sem inventar IDs nem colocar credenciais no repositório. A configuração é manual na conta Cloudflare do responsável. Consulte a documentação atual: https://developers.cloudflare.com/d1/cli-commands/ e https://developers.cloudflare.com/d1/reference/migrations/.
 
 ## 1. Criar o banco
 
