@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private String savedProductContent = "";
     private boolean productReviewed = false;
     private String currentProjectId = "";
+    private String savedNextAgent = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
         savedProductContent = projectPrefs.getString("saved_product_content", "");
         productReviewed = projectPrefs.getBoolean("product_reviewed", false);
         currentProjectId = projectPrefs.getString("current_project_id", "");
+        savedNextAgent = projectPrefs.getString("saved_next_agent", "");
         lastAnswer = projectPrefs.getString("last_answer", savedWorkflowLog);
         showPage("Início");
     }
@@ -662,6 +664,8 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
             card.addView(text(created + "  •  " + projectStatus, 11, muted, false));
+            String nextAgent = item.optString("nextAgent", "");
+            if (!nextAgent.isEmpty()) card.addView(text("Próxima etapa para retomar: " + nextAgent, 11, Color.rgb(255, 190, 90), true));
             card.addView(text((hasProduct ? "✓ Produto" : "○ Produto pendente") + "     " + (hasMarketing ? "✓ Marketing" : "○ Marketing pendente"), 11, hasProduct && hasMarketing ? green : muted, true));
             card.addView(text((hasSales ? "✓ Vendas" : "○ Vendas pendente") + "     " + (reviewed ? "✓ Revisado" : "○ Revisão pendente"), 11, hasSales && reviewed ? green : muted, true));
             card.addView(text("Conteúdo: " + productContent.length() + " caracteres  •  Estrutura: " + detectedSections + "/5 seções identificadas", 10, muted, false));
@@ -684,7 +688,7 @@ public class MainActivity extends Activity {
                     if (marketingSaved.isEmpty()) marketingSaved = agentResults.optString("Marketing", "");
                     if (salesSaved.isEmpty()) salesSaved = agentResults.optString("Vendedora", "");
                 } catch (Exception ignored) { }
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).putString("marketing_prompt", item.optString("marketingPrompt", "")).putString("sales_prompt", item.optString("salesPrompt", "")).putBoolean("workflow_in_progress", item.optBoolean("workflowInProgress", false)).apply();
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).putString("marketing_prompt", item.optString("marketingPrompt", "")).putString("sales_prompt", item.optString("salesPrompt", "")).putBoolean("workflow_in_progress", item.optBoolean("workflowInProgress", false)).putString("saved_next_agent", nextAgent).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -787,6 +791,7 @@ public class MainActivity extends Activity {
             item.put("marketingPrompt", projectPrefs.getString("marketing_prompt", ""));
             item.put("salesPrompt", projectPrefs.getString("sales_prompt", ""));
             item.put("workflowInProgress", projectPrefs.getBoolean("workflow_in_progress", false));
+            item.put("nextAgent", projectPrefs.getString("saved_next_agent", ""));
             item.put("status", (log.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false)) ? "Parcial — revisar" : "Concluído");
             item.put("reviewed", productReviewed);
             if (existingIndex >= 0) projects.put(existingIndex, item);
@@ -899,7 +904,8 @@ public class MainActivity extends Activity {
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
             savedProductContent="";
             productReviewed=false;
-            projectPrefs.edit().remove("saved_product_content").putBoolean("product_reviewed", false).putString("saved_agent_results","{}").putString("marketing_result","").putString("sales_result","").putString("marketing_prompt","").putString("sales_prompt","").apply();
+            savedNextAgent = "Criadora";
+            projectPrefs.edit().putString("saved_next_agent", savedNextAgent).remove("saved_product_content").putBoolean("product_reviewed", false).putString("saved_agent_results","{}").putString("marketing_result","").putString("sales_result","").putString("marketing_prompt","").putString("sales_prompt","").apply();
         }
         projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
         launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
@@ -927,9 +933,14 @@ public class MainActivity extends Activity {
                 {"Cérebro","Coordene e revise o pacote descrito no contexto acumulado abaixo. Faça uma revisão crítica, liste lacunas, próximos passos em ordem e o que precisa de aprovação humana. Não afirme publicação ou venda concluída."}
             };
             boolean ok=true;
+            String pendingNextAgent = "";
             for (String[] step:steps) {
                 final String name=step[0];
                 if (completedResults.has(name)) continue;
+                pendingNextAgent = name;
+                savedNextAgent = name;
+                projectPrefs.edit().putString("saved_next_agent", name).apply();
+                saveCompletedProject(topic, log.toString());
                 final String progressLog=log.toString()+"\n⏳ "+name+" está trabalhando...";
                 savedWorkflowLog=progressLog;
                 projectPrefs.edit().putString("saved_workflow_log",progressLog).apply();
@@ -960,6 +971,12 @@ public class MainActivity extends Activity {
                     log.append("━━━━━━━━━━━━━━━━━━━━\n").append(name.toUpperCase()).append("\n").append(answer).append("\n\n");
                     completedResults.put(name, answer);
                     projectPrefs.edit().putString("saved_agent_results",completedResults.toString()).apply();
+                    pendingNextAgent = "";
+                    for (String[] candidate : steps) {
+                        if (!completedResults.has(candidate[0])) { pendingNextAgent = candidate[0]; break; }
+                    }
+                    savedNextAgent = pendingNextAgent;
+                    projectPrefs.edit().putString("saved_next_agent", pendingNextAgent).apply();
                     context += "\n\nRESULTADO "+name+":\n"+answer;
                     final String snapshot=log.toString();
                     savedWorkflowLog=snapshot;
@@ -972,7 +989,9 @@ public class MainActivity extends Activity {
                 }
             }
             final String finalLog=log.toString(); final boolean completed=ok;
-            projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).putBoolean("workflow_in_progress", false).apply();
+            if (completed) pendingNextAgent = "";
+            savedNextAgent = pendingNextAgent;
+            projectPrefs.edit().putString("saved_topic",topic).putString("saved_workflow_log",finalLog).putString("last_answer",finalLog).putString("saved_next_agent", pendingNextAgent).putBoolean("workflow_in_progress", false).apply();
             saveCompletedProject(topic, finalLog);
             runOnUiThread(() -> {
                 workflowLog.setText(finalLog);
