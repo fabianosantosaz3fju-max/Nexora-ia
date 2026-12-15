@@ -134,7 +134,8 @@ test("conclui compra única e cria permissão somente com dados de captura verif
     amountMinor: 1990,
     currency: "usd"
   });
-  assert.deepEqual(result, { orderCompleted: true, entitlementCreated: true });\n  assert.equal(db.batchCalls, 1, "pedido e permissão devem ser gravados em lote atômico");
+  assert.deepEqual(result, { orderCompleted: true, entitlementCreated: true });
+  assert.equal(db.batchCalls, 1, "pedido e permissão devem ser gravados em lote atômico");
   assert.match(db.calls[0].sql, /status = 'pending'/);
   assert.match(db.calls[0].sql, /purchase_type = 'one_time'/);
   assert.match(db.calls[0].sql, /amount_minor = \?/);
