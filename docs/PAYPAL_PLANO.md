@@ -166,3 +166,11 @@ O token continua sendo uma credencial anônima de posse. O Android ainda precisa
 
 
 Falhas ocorridas antes da associação do ID PayPal agora encerram o pedido local em estado `failed`, mas somente se ele ainda estiver em `created` e sem ID PayPal. Pedidos pendentes ou concluídos nunca são alterados por essa rotina de limpeza.
+
+## Estado consolidado atual — dezembro de 2026
+
+Esta seção prevalece sobre descrições históricas anteriores deste documento. O Worker atualmente contém as três rotas: `POST /api/paypal/orders`, `POST /api/paypal/access` e `POST /api/paypal/webhook`. O checkout cria pedido com preço exclusivamente definido no servidor; a consulta de acesso usa token de posse anônimo; o webhook valida assinatura e consulta a captura no PayPal antes de liberar acesso para compra única em USD. Os testes automatizados dessas rotas e das operações de persistência foram executados no CI.
+
+**Ainda não está pronto para receber pagamentos:** o aplicativo Android não chama as rotas PayPal; D1 e rate limiter ainda precisam ser criados/configurados na conta Cloudflare; variáveis e Secrets PayPal não foram configurados; não houve compra real de Sandbox nem teste ponta a ponta. O Worker está deliberadamente configurado para falhar fechado quando o rate limiter não existe.
+
+**Limites do escopo:** compra única em USD; não há assinatura recorrente, estorno automático, conta de comprador verificada ou recuperação do token anônimo. Não ativar Live. O preço, código do produto, descrição comercial e políticas precisam de aprovação antes de configurar o servidor.
