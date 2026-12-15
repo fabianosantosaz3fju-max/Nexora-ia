@@ -150,3 +150,16 @@ Continuam necessários `PAYPAL_WEBHOOK_ID` e binding D1 `PAYMENTS_DB` para confi
 
 
 A rota de criação de pedidos também exige `API_RATE_LIMITER` e `CF-Connecting-IP`; sem a proteção de borda configurada, responde `503`. Usa uma chave separada com prefixo `checkout:` no mesmo binding, para não misturar a contagem de checkout com a de chamadas de IA. O limite efetivo depende da configuração Cloudflare desse binding.
+
+
+## Consulta de permissão de acesso
+
+A rota `POST /api/paypal/access` foi adicionada:
+
+- Recebe o token de comprador somente no cabeçalho `Authorization: Bearer ...`, nunca na URL.
+- Calcula SHA-256 no servidor e consulta a permissão ativa no D1.
+- Aceita apenas o código de produto configurado no servidor.
+- Exige D1, IP Cloudflare e rate limiter; falha fechada se a proteção não estiver disponível.
+- Responde somente se há acesso ativo, sem expor dados de pedido ou comprador.
+
+O token continua sendo uma credencial anônima de posse. O Android ainda precisa gerar, persistir e enviar esse token com segurança; não existe recuperação de conta nesta arquitetura de convidado.
