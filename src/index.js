@@ -1,3 +1,6 @@
+import { verifyPayPalWebhook } from "./payments/paypal.js";
+import { claimWebhookEvent } from "./payments/store.js";
+
 const AGENTS = {
   criadora: {
     name: "Criadora",
@@ -78,6 +81,61 @@ export default {
         aiConfigured: Boolean(env.GEMINI_API_KEY),
         rateLimitConfigured: Boolean(env.API_RATE_LIMITER)
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/paypal/webhook") {
+      if (!env.PAYMENTS_DB || typeof env.PAYMENTS_DB.prepare !== "function") {
+        return json({ ok: false, error: "Banco de pagamentos ainda não configurado." }, 503);
+      }
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return json({ ok: false, error: "Webhook deve usar JSON." }, 415);
+      }
+      let rawEvent;
+      try {
+        rawEvent = await readBodyLimited(request, 32000);
+      } catch (error) {
+        return json({ ok: false, error: error?.message === "BODY_TOO_LARGE"
+          ? "Evento PayPal excede o limite permitido."
+          : "Não foi possível ler o evento PayPal." }, error?.message === "BODY_TOO_LARGE" ? 413 : 400);
+      }
+      let event;
+      try {
+        event = JSON.parse(rawEvent);
+      } catch {
+        return json({ ok: false, error: "Evento PayPal contém JSON inválido." }, 400);
+      }
+      if (!event || typeof event !== "object" || Array.isArray(event) ||
+          typeof event.id !== "string" || !event.id.trim() ||
+          typeof event.event_type !== "string" || !event.event_type.trim()) {
+        return json({ ok: false, error: "Estrutura de evento PayPal inválida." }, 400);
+      }
+
+      let verified;
+      try {
+        verified = await verifyPayPalWebhook(env, request.headers, event);
+      } catch {
+        return json({ ok: false, error: "Não foi possível validar o evento com o PayPal." }, 502);
+      }
+      if (!verified) {
+        return json({ ok: false, error: "Assinatura do evento PayPal não confirmada." }, 401);
+      }
+
+      try {
+        const firstDelivery = await claimWebhookEvent(env.PAYMENTS_DB, {
+          id: event.id,
+          event_type: event.event_type,
+          resource_type: event.resource_type
+        });
+        return json({
+          ok: true,
+          received: true,
+          duplicate: !firstDelivery,
+          processing: "pending"
+        }, 202);
+      } catch {
+        return json({ ok: false, error: "Não foi possível registrar o evento no banco." }, 503);
+      }
     }
 
     if (request.method !== "POST" || url.pathname !== "/api/chat") {
