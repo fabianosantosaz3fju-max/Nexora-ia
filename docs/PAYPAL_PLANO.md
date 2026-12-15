@@ -50,3 +50,13 @@ Não criar preços, planos, IDs de produto ou promessas de acesso até essa deci
 - Revisão final das rotas, logs e tratamento de dados antes de produção.
 
 **Status:** planejamento documentado; integração ainda não implementada. Aguardar a escolha do modelo comercial e a configuração privada da conta/credenciais.
+
+## Base de dados preparada
+
+Foi adicionada a migração inicial `migrations/0001_payments_and_entitlements.sql` para Cloudflare D1. Ela cria:
+
+- `payment_orders`: pedidos, tipo de compra, valor em unidade mínima, moeda, estado e referências PayPal.
+- `paypal_webhook_events`: IDs de eventos para idempotência e acompanhamento do processamento, sem guardar o payload completo nem dados desnecessários do comprador.
+- `access_entitlements`: direitos de acesso vinculados a um pedido, com estado e período de validade.
+
+A migração é apenas o esquema inicial. Ainda não existe binding D1 no Worker, não há endpoints de checkout/webhook e nenhum acesso é liberado por essa migração. Antes de produção, revisar retenção, identidade do comprador, regras de renovação/estorno e executar testes de migração em um banco de teste.
