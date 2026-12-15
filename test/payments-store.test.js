@@ -5,6 +5,7 @@ import {
   updateWebhookEventStatus,
   findOrderByPayPalId,
   createPendingOrder,
+  failUnlinkedCreatedOrder,
   attachPayPalOrderId,
   completeVerifiedOneTimeOrder,
   revokeVerifiedOneTimeRefund,
@@ -244,4 +245,14 @@ test("permite nova entrega de webhook anteriormente marcada como falha", async (
   assert.equal(calls.length, 2);
   assert.match(calls[1].sql, /processing_status = 'failed'/);
   assert.deepEqual(calls[1].values, ["event-retry"]);
+});
+
+
+test("marca como falho somente pedido local ainda não associado", async () => {
+  const db = fakeDb();
+  assert.equal(await failUnlinkedCreatedOrder(db, "local-order-1"), true);
+  assert.match(db.calls[0].sql, /status = 'failed'/);
+  assert.match(db.calls[0].sql, /status = 'created'/);
+  assert.match(db.calls[0].sql, /paypal_order_id IS NULL/);
+  assert.deepEqual(db.calls[0].values, ["local-order-1"]);
 });
