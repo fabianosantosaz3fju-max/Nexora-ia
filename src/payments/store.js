@@ -121,7 +121,9 @@ export async function attachPayPalOrderId(db, localOrderId, paypalOrderId) {
  * Subscription purchases are deliberately excluded until lifecycle handling exists.
  */
 export async function completeVerifiedOneTimeOrder(db, payment) {
-  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") throw new TypeError("Binding D1 com suporte a batch indisponível.");
+  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
+    throw new TypeError("Binding D1 com suporte a batch indisponível.");
+  }
   const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
   const captureId = requiredText(payment?.captureId, "captureId", 200);
   const amountMinor = payment?.amountMinor;
@@ -145,8 +147,6 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
         AND paypal_capture_id IS NULL`
   ).bind(captureId, paypalOrderId, amountMinor, currency);
 
-  // D1 batch is transactional: order completion and entitlement insertion
-  // either commit together or roll back together.
   const entitlement = db.prepare(
     `INSERT OR IGNORE INTO access_entitlements
       (id, buyer_id, product_code, source_order_id, status, starts_at)
@@ -159,22 +159,59 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
         AND purchase_type = 'one_time'
         AND amount_minor = ?
         AND currency = ?`
-  ).bind(
-    `ent_${captureId}`,
-    paypalOrderId,
-    captureId,
-    amountMinor,
-    currency
-  );
+  ).bind(`ent_${captureId}`, paypalOrderId, captureId, amountMinor, currency);
 
+  // D1 batch runs both statements transactionally.
   const results = await db.batch([completed, entitlement]);
-
-
+  return {
+    orderCompleted: Number(results?.[0]?.meta?.changes || 0) === 1,
+    entitlementCreated: Number(results?.[1]?.meta?.changes || 0) === 1
+  };
+}
 
 /**
- * Looks up active access for an authenticated buyer and a server-selected
- * product code. The caller must derive buyerId from verified authentication,
- * never from an untrusted client field.
+ * Revoke a one-time purchase only after the Worker verifies the refund with PayPal.
+ */
+export async function revokeVerifiedOneTimeRefund(db, payment) {
+  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
+    throw new TypeError("Binding D1 com suporte a batch indisponível.");
+  }
+  const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
+  const captureId = requiredText(payment?.captureId, "captureId", 200);
+
+  const markRefunded = db.prepare(
+    `UPDATE payment_orders
+        SET status = 'refunded',
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE paypal_order_id = ?
+        AND paypal_capture_id = ?
+        AND status = 'completed'
+        AND purchase_type = 'one_time'`
+  ).bind(paypalOrderId, captureId);
+
+  const revokeAccess = db.prepare(
+    `UPDATE access_entitlements
+        SET status = 'revoked'
+      WHERE source_order_id = (
+        SELECT id FROM payment_orders
+         WHERE paypal_order_id = ?
+           AND paypal_capture_id = ?
+           AND status = 'refunded'
+           AND purchase_type = 'one_time'
+         LIMIT 1
+      )
+        AND status = 'active'`
+  ).bind(paypalOrderId, captureId);
+
+  const results = await db.batch([markRefunded, revokeAccess]);
+  return {
+    orderRefunded: Number(results?.[0]?.meta?.changes || 0) === 1,
+    entitlementRevoked: Number(results?.[1]?.meta?.changes || 0) === 1
+  };
+}
+
+/**
+ * Resolve active access for a buyer authenticated by the server.
  */
 export async function findActiveEntitlement(db, buyerId, productCode) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
