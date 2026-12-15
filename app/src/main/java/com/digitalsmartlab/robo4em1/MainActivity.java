@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private String savedWorkflowLog = "";
     private String savedProductContent = "";
     private boolean productReviewed = false;
+    private String currentProjectId = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -517,6 +518,7 @@ public class MainActivity extends Activity {
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
+                currentProjectId = projectId;
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
                 productReviewed = item.optBoolean("reviewed", false);
                 projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", item.optString("agentResults", "{}")).apply();
@@ -557,7 +559,7 @@ public class MainActivity extends Activity {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             for (int i = projects.length() - 1; i >= 0; i--) {
                 JSONObject item = projects.optJSONObject(i);
-                if (item != null && savedTopic.equals(item.optString("topic"))) {
+                if (item != null && ((!currentProjectId.isEmpty() && currentProjectId.equals(item.optString("id"))) || (currentProjectId.isEmpty() && savedTopic.equals(item.optString("topic"))))) {
                     item.put("reviewed", productReviewed);
                     projects.put(i, item);
                     projectPrefs.edit().putString("projects_json", projects.toString()).apply();
@@ -570,7 +572,8 @@ public class MainActivity extends Activity {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
             JSONObject item = new JSONObject();
-            item.put("id", String.valueOf(System.currentTimeMillis()));
+            currentProjectId = String.valueOf(System.currentTimeMillis());
+            item.put("id", currentProjectId);
             item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
@@ -621,6 +624,7 @@ public class MainActivity extends Activity {
         }
         workflowRunning=true; savedTopic=topic;
         if (!resume) {
+            currentProjectId = "";
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
             savedProductContent="";
             productReviewed=false;
