@@ -240,3 +240,22 @@ export async function findActiveEntitlement(db, buyerId, productCode) {
       LIMIT 1`
   ).bind(buyer, product).first();
 }
+
+
+/**
+ * Closes a local order if PayPal order creation fails before association.
+ * It never touches pending/completed orders.
+ */
+export async function failUnlinkedCreatedOrder(db, localOrderId) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const id = requiredText(localOrderId, "localOrderId", 200);
+  const result = await db.prepare(
+    `UPDATE payment_orders
+        SET status = 'failed',
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE id = ?
+        AND status = 'created'
+        AND paypal_order_id IS NULL`
+  ).bind(id).run();
+  return Number(result?.meta?.changes || 0) === 1;
+}
