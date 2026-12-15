@@ -60,3 +60,13 @@ Foi adicionada a migração inicial `migrations/0001_payments_and_entitlements.s
 - `access_entitlements`: direitos de acesso vinculados a um pedido, com estado e período de validade.
 
 A migração é apenas o esquema inicial. Ainda não existe binding D1 no Worker, não há endpoints de checkout/webhook e nenhum acesso é liberado por essa migração. Antes de produção, revisar retenção, identidade do comprador, regras de renovação/estorno e executar testes de migração em um banco de teste.
+
+## Camada inicial de persistência
+
+O módulo `src/payments/store.js` prepara operações parametrizadas para o binding D1:
+
+- `claimWebhookEvent`: registra o ID do evento com `INSERT OR IGNORE`; retorna falso quando o ID já existe.
+- `updateWebhookEventStatus`: permite somente estados conhecidos de processamento.
+- `findOrderByPayPalId`: consulta um pedido por ID PayPal usando parâmetro SQL.
+
+O módulo não recebe payload bruto e não valida a assinatura PayPal. A rota de webhook deverá validar a autenticidade com o PayPal antes de chamar `claimWebhookEvent`. Ele ainda não está ligado a rotas públicas nem a um binding D1 no Worker.
