@@ -20,7 +20,9 @@ Aplicativo Android da Digital Smart Lab com quatro agentes: Criadora, Vendedora,
 O código atualizado do Worker está no GitHub, mas precisa ser publicado no painel Cloudflare para que as últimas validações e limites entrem em produção. A secret `GEMINI_API_KEY` deve permanecer configurada como Secret no Cloudflare. Nunca coloque essa chave no APK nem no GitHub.
 
 ## Segurança antes da distribuição
-O Worker valida método, formato JSON, agente, tamanho da mensagem e limite de 12 KB no corpo. Ainda falta configurar rate limiting e uma estratégia de proteção de acesso antes da distribuição pública. CORS não substitui autenticação.
+O Worker valida método, formato JSON, agente, tamanho da mensagem e limite de 12 KB no corpo. As respostas usam cabeçalhos básicos contra cache, MIME sniffing e envio de referência. O código também aceita o binding opcional `API_RATE_LIMITER`, aplica limite por IP e responde HTTP 429 quando a cota é excedida; se o binding estiver configurado mas falhar, a API bloqueia a solicitação com HTTP 503.
+
+**Configuração ainda necessária no Cloudflare:** criar um Rate Limiting binding chamado exatamente `API_RATE_LIMITER`, com chave baseada no IP do visitante e uma política inicial conservadora (por exemplo, 10 solicitações por minuto por IP). Depois, publicar o Worker e conferir em `/health` se `rateLimitConfigured` aparece como `true`. Até essa configuração e publicação, não considerar o limite ativo em produção. CORS não substitui autenticação.
 
 ## Testes pendentes
 - Publicar o Worker e confirmar `/health`.
