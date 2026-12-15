@@ -5,7 +5,8 @@ import {
   updateWebhookEventStatus,
   findOrderByPayPalId,
   createPendingOrder,
-  attachPayPalOrderId
+  attachPayPalOrderId,
+  completeVerifiedOneTimeOrder
 } from "../src/payments/store.js";
 
 function fakeDb({ changes = 1, first = null } = {}) {
@@ -118,4 +119,50 @@ test("associa ID PayPal somente a pedido local ainda não enviado", async () => 
 test("não permite associar novamente um ID PayPal a pedido já alterado", async () => {
   const db = fakeDb({ changes: 0 });
   assert.equal(await attachPayPalOrderId(db, "local-1", "PAYPAL-ORDER-1"), false);
+});
+
+
+test("conclui compra única e cria permissão somente com dados de captura verificada", async () => {
+  const db = fakeDb();
+  const result = await completeVerifiedOneTimeOrder(db, {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: "CAPTURE-1",
+    amountMinor: 1990,
+    currency: "usd"
+  });
+  assert.deepEqual(result, { orderCompleted: true, entitlementCreated: true });
+  assert.match(db.calls[0].sql, /status = 'pending'/);
+  assert.match(db.calls[0].sql, /purchase_type = 'one_time'/);
+  assert.match(db.calls[0].sql, /amount_minor = \?/);
+  assert.match(db.calls[0].sql, /currency = \?/);
+  assert.deepEqual(db.calls[0].values, ["CAPTURE-1", "PAYPAL-ORDER-1", 1990, "USD"]);
+  assert.match(db.calls[1].sql, /INSERT OR IGNORE INTO access_entitlements/);
+  assert.match(db.calls[1].sql, /status = 'completed'/);
+  assert.match(db.calls[1].sql, /purchase_type = 'one_time'/);
+  assert.deepEqual(db.calls[1].values, ["ent_CAPTURE-1", "PAYPAL-ORDER-1", "CAPTURE-1", 1990, "USD"]);
+});
+
+test("reprocessamento não duplica permissão de acesso", async () => {
+  const db = fakeDb({ changes: 0 });
+  const result = await completeVerifiedOneTimeOrder(db, {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: "CAPTURE-1",
+    amountMinor: 1990,
+    currency: "USD"
+  });
+  assert.deepEqual(result, { orderCompleted: false, entitlementCreated: false });
+});
+
+test("recusa captura sem ID, valor inteiro ou moeda válida", async () => {
+  const db = fakeDb();
+  const valid = {
+    paypalOrderId: "PAYPAL-ORDER-1",
+    captureId: "CAPTURE-1",
+    amountMinor: 1990,
+    currency: "USD"
+  };
+  await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, amountMinor: 19.9 }), /inteiro positivo/);
+  await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, currency: "US" }), /currency inválida/);
+  await assert.rejects(() => completeVerifiedOneTimeOrder(db, { ...valid, captureId: "" }), /captureId inválido/);
+  assert.equal(db.calls.length, 0);
 });
