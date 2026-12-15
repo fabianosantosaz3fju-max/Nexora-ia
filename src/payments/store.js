@@ -112,3 +112,63 @@ export async function attachPayPalOrderId(db, localOrderId, paypalOrderId) {
 
   return Number(result?.meta?.changes || 0) === 1;
 }
+
+
+/**
+ * Records a verified PayPal capture for a one-time purchase and grants access.
+ * Call only after the Worker has independently fetched/verified the capture
+ * with PayPal and matched order ID, capture ID, amount and currency.
+ * Subscription purchases are deliberately excluded until lifecycle handling exists.
+ */
+export async function completeVerifiedOneTimeOrder(db, payment) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
+  const captureId = requiredText(payment?.captureId, "captureId", 200);
+  const amountMinor = payment?.amountMinor;
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    throw new TypeError("amountMinor deve ser um inteiro positivo.");
+  }
+  const currency = requiredText(payment?.currency, "currency", 3).toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new TypeError("currency inválida.");
+
+  const completed = await db.prepare(
+    `UPDATE payment_orders
+        SET paypal_capture_id = ?,
+            status = 'completed',
+            completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE paypal_order_id = ?
+        AND status = 'pending'
+        AND purchase_type = 'one_time'
+        AND amount_minor = ?
+        AND currency = ?
+        AND paypal_capture_id IS NULL`
+  ).bind(captureId, paypalOrderId, amountMinor, currency).run();
+
+  // Also retries entitlement creation if the order was completed previously
+  // but the process stopped before the entitlement insert.
+  const entitlement = await db.prepare(
+    `INSERT OR IGNORE INTO access_entitlements
+      (id, buyer_id, product_code, source_order_id, status, starts_at)
+     SELECT ?, buyer_id, product_code, id, 'active',
+            strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       FROM payment_orders
+      WHERE paypal_order_id = ?
+        AND paypal_capture_id = ?
+        AND status = 'completed'
+        AND purchase_type = 'one_time'
+        AND amount_minor = ?
+        AND currency = ?`
+  ).bind(
+    `ent_${captureId}`,
+    paypalOrderId,
+    captureId,
+    amountMinor,
+    currency
+  ).run();
+
+  return {
+    orderCompleted: Number(completed?.meta?.changes || 0) === 1,
+    entitlementCreated: Number(entitlement?.meta?.changes || 0) === 1
+  };
+}
