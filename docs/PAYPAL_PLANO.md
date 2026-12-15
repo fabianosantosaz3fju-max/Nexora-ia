@@ -95,3 +95,19 @@ Secrets/variáveis esperados no Worker:
 - `PAYPAL_CLIENT_ID` e `PAYPAL_CLIENT_SECRET`: credenciais do ambiente selecionado.
 - `PAYPAL_WEBHOOK_ID`: ID do webhook cadastrado no mesmo ambiente.
 - `PAYMENTS_DB`: binding para o banco D1.
+
+
+## Verificação e conclusão inicial de compra única
+
+A rota passou a tratar somente `PAYMENT.CAPTURE.COMPLETED` para compras únicas em USD:
+
+- Consulta o ID da captura diretamente em `GET /v2/payments/captures/{id}` no ambiente PayPal selecionado.
+- Exige que a captura retornada tenha o mesmo ID, estado `COMPLETED`, moeda USD e referência de ordem PayPal.
+- Localiza o pedido pelo ID da ordem no D1.
+- Confere valor em centavos e moeda contra o pedido local.
+- Usa a operação transacional de D1 para concluir o pedido e criar a permissão.
+- Confirma a gravação antes de responder como processado.
+
+Outros tipos de evento (incluindo estornos e assinaturas) são marcados como ignorados; não alteram permissões. Eventos cuja execução falha são marcados como falha para permitir nova tentativa quando o PayPal repetir a entrega.
+
+**Escopo deliberadamente limitado:** este fluxo não implementa checkout, criação de pedidos pelo aplicativo, autenticação de comprador, assinatura recorrente, estorno automático nem teste real Sandbox. A rota só libera a permissão para uma ordem já existente e associada no D1, com valor e moeda previamente definidos no servidor. A moeda aceita nesta etapa é USD, com duas casas decimais. Não ativar Live.
