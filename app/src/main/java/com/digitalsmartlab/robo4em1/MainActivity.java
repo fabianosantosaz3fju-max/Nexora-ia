@@ -654,12 +654,17 @@ public class MainActivity extends Activity {
             boolean hasProduct = !productContent.trim().isEmpty() || results.has("Criadora");
             boolean hasMarketing = !item.optString("marketingResult", "").trim().isEmpty() || results.has("Marketing");
             boolean hasSales = !item.optString("salesResult", "").trim().isEmpty() || results.has("Vendedora");
+            String productLower = productContent.toLowerCase(java.util.Locale.ROOT);
+            String[] expectedSections = {"sumário", "introdução", "capítulo", "checklist", "conclusão"};
+            int detectedSections = 0;
+            for (String expected : expectedSections) if (productLower.contains(expected)) detectedSections++;
             LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
             card.addView(text(created + "  •  " + projectStatus, 11, muted, false));
             card.addView(text((hasProduct ? "✓ Produto" : "○ Produto pendente") + "     " + (hasMarketing ? "✓ Marketing" : "○ Marketing pendente"), 11, hasProduct && hasMarketing ? green : muted, true));
             card.addView(text((hasSales ? "✓ Vendas" : "○ Vendas pendente") + "     " + (reviewed ? "✓ Revisado" : "○ Revisão pendente"), 11, hasSales && reviewed ? green : muted, true));
+            card.addView(text("Conteúdo: " + productContent.length() + " caracteres  •  Estrutura: " + detectedSections + "/5 seções identificadas", 10, muted, false));
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
