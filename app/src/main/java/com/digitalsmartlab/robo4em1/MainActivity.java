@@ -894,6 +894,9 @@ public class MainActivity extends Activity {
                 String[] stages = {"Novo", "Contato iniciado", "Interessado", "Cliente", "Perdido"};
                 new AlertDialog.Builder(this).setTitle("Atualizar etapa").setItems(stages, (dialog, which) -> updateLeadStage(id, stages[which])).show();
             });
+            Button prepareSales = button("🤖  PREPARAR ABORDAGEM COM A VENDEDORA");
+            prepareSales.setTextSize(10); card.addView(prepareSales, new LinearLayout.LayoutParams(-1, 42));
+            prepareSales.setOnClickListener(v -> prepareLeadSalesPrompt(name, interest, stage));
             Button contact = button("COMPARTILHAR DADOS PARA CONTATO");
             contact.setTextSize(10); card.addView(contact, new LinearLayout.LayoutParams(-1, 42));
             contact.setOnClickListener(v -> {
@@ -912,6 +915,21 @@ public class MainActivity extends Activity {
                 .setNegativeButton("CANCELAR", (d, w) -> d.dismiss())
                 .setPositiveButton("EXCLUIR", (d, w) -> deleteLead(id)).show());
         }
+    }
+
+    private void prepareLeadSalesPrompt(String name, String interest, String stage) {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("Prepare uma abordagem comercial personalizada para este interessado, usando somente os dados abaixo. ");
+        prompt.append("Entregue uma primeira mensagem curta, uma alternativa mais consultiva e uma pergunta aberta para entender a necessidade. ");
+        prompt.append("Não envie a mensagem, não presuma consentimento, não invente histórico, urgência, descontos ou características do produto. ");
+        prompt.append("Respeite a etapa atual do funil e deixe claro o que precisa ser confirmado por mim.\n\n");
+        prompt.append("Nome: ").append(name).append("\n");
+        prompt.append("Interesse informado: ").append(interest.isEmpty() ? "Não informado" : interest).append("\n");
+        prompt.append("Etapa atual: ").append(stage).append("\n");
+        prompt.append("Produto/serviço e condições: ainda precisam ser confirmados, se não estiverem descritos.");
+        projectPrefs.edit().putString("sales_prompt", prompt.toString()).apply();
+        showPage("Vendas");
+        Toast.makeText(this, "Abordagem preparada. Revise os dados e gere a mensagem.", Toast.LENGTH_LONG).show();
     }
 
     private String csvCell(String value) {
