@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
         });
         shell.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav = row(); nav.setPadding(5,5,5,5); nav.setBackgroundColor(panel);
-        String[] tabs = {"Início","Produto","Marketing","Vendas","Equipe","Projetos"};
+        String[] tabs = {"Início","Produto","Marketing","Vendas","Clientes","Equipe","Projetos"};
         for (String tab : tabs) {
             Button b = new Button(this); b.setText(tab); b.setAllCaps(false); b.setTextSize(10);
             b.setTextColor(page.equals(tab) ? white : muted); b.setTextSize(9); b.setBackgroundColor(Color.TRANSPARENT);
@@ -141,6 +141,7 @@ public class MainActivity extends Activity {
         else if (page.equals("Marketing")) buildMarketing();
         else if (page.equals("Vendas")) buildSales();
         else if (page.equals("Projetos")) buildProjects();
+        else if (page.equals("Clientes")) buildLeads();
         else buildTeam();
     }
     private void heading(String title, String subtitle) {
@@ -201,6 +202,7 @@ public class MainActivity extends Activity {
         addShortcut("📦  Criar produto digital","Ideia, estrutura e conteúdo", "Produto");
         addShortcut("📣  Preparar divulgação","Roteiros, legendas e campanha","Marketing");
         addShortcut("💬  Preparar vendas","Oferta e atendimento honesto","Vendas");
+        addShortcut("👥  Clientes e oportunidades","Cadastrar e acompanhar interessados","Clientes");
         addShortcut("🤖  Ver equipe de IAs","Funções e andamento","Equipe");
         addShortcut("🗂  Meus projetos","Abrir produtos já criados e salvos","Projetos");
         if (!lastAnswer.isEmpty()) { space(root,15); root.addView(text("ÚLTIMO RESULTADO",14,purple,true)); root.addView(text(lastAnswer,12,white,false)); }
@@ -803,6 +805,139 @@ public class MainActivity extends Activity {
             projectPrefs.edit().putString("projects_json", projects.toString()).apply();
         } catch (Exception ignored) { }
     }
+    private void buildLeads() {
+        heading("Clientes e oportunidades","CRM local para organizar interessados e acompanhar cada conversa.");
+        EditText leadName = edit("Nome do interessado (obrigatório)", 1);
+        EditText leadEmail = edit("E-mail", 1);
+        EditText leadPhone = edit("Telefone / WhatsApp", 1);
+        EditText leadInterest = edit("Produto ou interesse", 2);
+        root.addView(leadName, new LinearLayout.LayoutParams(-1, -2));
+        space(root, 7); root.addView(leadEmail, new LinearLayout.LayoutParams(-1, -2));
+        space(root, 7); root.addView(leadPhone, new LinearLayout.LayoutParams(-1, -2));
+        space(root, 7); root.addView(leadInterest, new LinearLayout.LayoutParams(-1, -2));
+        space(root, 9);
+        Button add = button("＋  CADASTRAR INTERESSADO");
+        root.addView(add, new LinearLayout.LayoutParams(-1, 50));
+        add.setOnClickListener(v -> {
+            String name = leadName.getText().toString().trim();
+            String email = leadEmail.getText().toString().trim();
+            String phone = leadPhone.getText().toString().trim();
+            String interest = leadInterest.getText().toString().trim();
+            if (name.isEmpty() || (email.isEmpty() && phone.isEmpty())) {
+                Toast.makeText(this, "Informe o nome e pelo menos um contato (e-mail ou telefone).", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!email.isEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                Toast.makeText(this, "Confira o formato do e-mail.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                JSONArray leads = new JSONArray(projectPrefs.getString("leads_json", "[]"));
+                JSONObject lead = new JSONObject();
+                lead.put("id", String.valueOf(System.currentTimeMillis()));
+                lead.put("name", name); lead.put("email", email); lead.put("phone", phone);
+                lead.put("interest", interest); lead.put("stage", "Novo");
+                lead.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
+                leads.put(lead);
+                projectPrefs.edit().putString("leads_json", leads.toString()).apply();
+                Toast.makeText(this, "Interessado cadastrado neste aparelho.", Toast.LENGTH_SHORT).show();
+                showPage("Clientes");
+            } catch (Exception e) {
+                Toast.makeText(this, "Não foi possível salvar o cadastro.", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        space(root, 18);
+        JSONArray leads;
+        try { leads = new JSONArray(projectPrefs.getString("leads_json", "[]")); }
+        catch (Exception e) { leads = new JSONArray(); }
+        int active = 0, customers = 0;
+        for (int i = 0; i < leads.length(); i++) {
+            JSONObject lead = leads.optJSONObject(i);
+            if (lead == null) continue;
+            String stage = lead.optString("stage", "Novo");
+            if (!"Cliente".equals(stage) && !"Perdido".equals(stage)) active++;
+            if ("Cliente".equals(stage)) customers++;
+        }
+        root.addView(text("ACOMPANHAMENTO", 13, purple, true));
+        root.addView(text(leads.length() + " cadastrados  •  " + active + " em andamento  •  " + customers + " clientes", 12, muted, false));
+        space(root, 8);
+        if (leads.length() == 0) {
+            root.addView(text("Ainda não há interessados cadastrados. Adicione um contato recebido por seus canais de divulgação.", 12, muted, false));
+            return;
+        }
+        for (int i = leads.length() - 1; i >= 0; i--) {
+            JSONObject lead = leads.optJSONObject(i);
+            if (lead == null) continue;
+            final String id = lead.optString("id");
+            final String name = lead.optString("name");
+            final String email = lead.optString("email");
+            final String phone = lead.optString("phone");
+            final String interest = lead.optString("interest");
+            final String created = lead.optString("created");
+            final String stage = lead.optString("stage", "Novo");
+            LinearLayout card = column(); card.setPadding(13, 11, 13, 11); card.setBackground(shape(panel, 14));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2); cp.bottomMargin = 8; root.addView(card, cp);
+            card.addView(text(name, 15, white, true));
+            if (!email.isEmpty()) card.addView(text("E-mail: " + email, 11, muted, false));
+            if (!phone.isEmpty()) card.addView(text("Telefone: " + phone, 11, muted, false));
+            if (!interest.isEmpty()) card.addView(text("Interesse: " + interest, 11, muted, false));
+            card.addView(text("Cadastro: " + created, 10, muted, false));
+            Button stageButton = button("ETAPA: " + stage.toUpperCase() + "  •  ALTERAR");
+            stageButton.setTextSize(11); card.addView(stageButton, new LinearLayout.LayoutParams(-1, 43));
+            stageButton.setOnClickListener(v -> {
+                String[] stages = {"Novo", "Contato iniciado", "Interessado", "Cliente", "Perdido"};
+                new AlertDialog.Builder(this).setTitle("Atualizar etapa").setItems(stages, (dialog, which) -> updateLeadStage(id, stages[which])).show();
+            });
+            Button contact = button("COMPARTILHAR DADOS PARA CONTATO");
+            contact.setTextSize(10); card.addView(contact, new LinearLayout.LayoutParams(-1, 42));
+            contact.setOnClickListener(v -> {
+                String details = "Contato: " + name + (email.isEmpty() ? "" : "\\nE-mail: " + email) +
+                    (phone.isEmpty() ? "" : "\\nTelefone: " + phone) +
+                    (interest.isEmpty() ? "" : "\\nInteresse: " + interest);
+                Intent share = new Intent(Intent.ACTION_SEND); share.setType("text/plain");
+                share.putExtra(Intent.EXTRA_TEXT, details);
+                startActivity(Intent.createChooser(share, "Compartilhar contato"));
+            });
+            Button remove = button("EXCLUIR CADASTRO");
+            remove.setTextSize(10); remove.setBackground(shape(Color.rgb(85, 38, 48), 12));
+            card.addView(remove, new LinearLayout.LayoutParams(-1, 40));
+            remove.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Excluir interessado?").setMessage("O cadastro será removido deste aparelho.")
+                .setNegativeButton("CANCELAR", (d, w) -> d.dismiss())
+                .setPositiveButton("EXCLUIR", (d, w) -> deleteLead(id)).show());
+        }
+    }
+
+    private void updateLeadStage(String id, String stage) {
+        try {
+            JSONArray leads = new JSONArray(projectPrefs.getString("leads_json", "[]"));
+            for (int i = 0; i < leads.length(); i++) {
+                JSONObject lead = leads.optJSONObject(i);
+                if (lead != null && id.equals(lead.optString("id"))) { lead.put("stage", stage); break; }
+            }
+            projectPrefs.edit().putString("leads_json", leads.toString()).apply();
+            showPage("Clientes");
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível atualizar a etapa.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void deleteLead(String id) {
+        try {
+            JSONArray leads = new JSONArray(projectPrefs.getString("leads_json", "[]"));
+            JSONArray updated = new JSONArray();
+            for (int i = 0; i < leads.length(); i++) {
+                JSONObject lead = leads.optJSONObject(i);
+                if (lead != null && !id.equals(lead.optString("id"))) updated.put(lead);
+            }
+            projectPrefs.edit().putString("leads_json", updated.toString()).apply();
+            showPage("Clientes");
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível excluir o cadastro.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void buildTeam() {
         heading("Equipe de IAs","Cada agente tem uma responsabilidade dentro da operação.");
         addAgentCard("🎨 Criadora","Desenvolve conceito, público, estrutura e conteúdo inicial.");
