@@ -778,18 +778,25 @@ public class MainActivity extends Activity {
         else if (agent.equals("Vendedora")) projectPrefs.edit().putString("sales_prompt", prompt).apply();
         run.setEnabled(false); run.setText("TRABALHANDO...");
         network.execute(() -> {
-            String answer;
+            String answer = "";
+            String failure = null;
             try { answer = requestAgent(agentKeyFor(agent),prompt); }
-            catch(Exception e) { answer = "Falha ao chamar a IA: " + (e.getMessage()==null ? "erro desconhecido" : e.getMessage()) + ". Verifique a internet e tente novamente."; }
+            catch(Exception e) { failure = "Falha ao chamar a IA: " + (e.getMessage()==null ? "erro desconhecido" : e.getMessage()) + ". Verifique a internet e tente novamente."; }
             final String value=answer;
+            final String error=failure;
             runOnUiThread(() -> {
-                output.setText(value);
-                lastAnswer=value;
-                SharedPreferences.Editor editor = projectPrefs.edit().putString("last_answer",value);
-                if (agent.equals("Marketing")) editor.putString("marketing_result", value);
-                else if (agent.equals("Vendedora")) editor.putString("sales_result", value);
-                editor.apply();
-                updateCurrentProjectAgentResult(agent, prompt, value);
+                if (error != null) {
+                    output.setText(error);
+                    Toast.makeText(this, "Não foi possível gerar o material. Seu resultado anterior foi preservado.", Toast.LENGTH_LONG).show();
+                } else {
+                    output.setText(value);
+                    lastAnswer=value;
+                    SharedPreferences.Editor editor = projectPrefs.edit().putString("last_answer",value);
+                    if (agent.equals("Marketing")) editor.putString("marketing_result", value);
+                    else if (agent.equals("Vendedora")) editor.putString("sales_result", value);
+                    editor.apply();
+                    updateCurrentProjectAgentResult(agent, prompt, value);
+                }
                 run.setEnabled(true);
                 run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA");
             });
