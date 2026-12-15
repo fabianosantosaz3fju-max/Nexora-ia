@@ -45,9 +45,10 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [ ] Testar instalação e atualização da versão assinada.
 - [ ] Fazer revisão final e autorizar a entrega.
 
-
+## 6. Banco de dados e persistência
 - [x] Esquema inicial D1 para pedidos, eventos PayPal e permissões criado em `migrations/0001_payments_and_entitlements.sql`.
-- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`. (a execução da migração ainda precisa ser validada em SQLite ou D1 de teste).
+- [x] Migração executada em SQLite temporário no CI; tabelas, índices, reaplicação e restrições básicas validadas (execução #29).
+- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`.
 - [ ] Implementar e testar endpoints PayPal, validação de webhooks e consulta de permissões; o esquema sozinho não habilita pagamentos.
 
 ## Validações automatizadas já realizadas
@@ -61,9 +62,10 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [x] Workflows com permissões mínimas de leitura, limites de tempo e controle de concorrência.
 - [x] Checkout dos workflows com `persist-credentials: false` para evitar credenciais Git persistentes no runner.
 - [x] Build Android #83 concluído integralmente com sucesso no GitHub Actions (execução `49433185956`).
+- [x] Execução #29 (`49436521247`) aprovou os testes da API e a validação automatizada da migração D1 em SQLite.
 
 ## Estado atual conhecido
-- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração ainda exigem execução na conta Cloudflare.
+- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração remota ainda exigem execução na conta Cloudflare.
 - O repositório contém o código Android e o Worker.
-- Os testes automatizados do Worker e builds de depuração têm histórico de sucesso; consultar Actions para o estado mais recente.
+- A migração tem validação local automatizada; isso não substitui a aplicação no Cloudflare D1.
 - A publicação atual do Worker, o binding de limite, testes em aparelho físico, conta/fluxo PayPal e assinatura de release exigem ações externas e não são confirmados por um commit.
