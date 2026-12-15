@@ -329,9 +329,9 @@ public class MainActivity extends Activity {
         }
         if (!productReviewed) issues.add("O conteúdo ainda não foi marcado como revisado por você.");
         if (!issues.isEmpty()) {
-            StringBuilder warning = new StringBuilder("A verificação automática encontrou pontos para revisar:\\n\\n");
-            for (String issue : issues) warning.append("• ").append(issue).append("\\n");
-            warning.append("\\nA verificação é estrutural e não confirma a exatidão dos fatos. Você pode voltar e revisar ou exportar identificado como rascunho.");
+            StringBuilder warning = new StringBuilder("A verificação automática encontrou pontos para revisar:\n\n");
+            for (String issue : issues) warning.append("• ").append(issue).append("\n");
+            warning.append("\nA verificação é estrutural e não confirma a exatidão dos fatos. Você pode voltar e revisar ou exportar identificado como rascunho.");
             new AlertDialog.Builder(this)
                 .setTitle("Revisão recomendada")
                 .setMessage(warning.toString())
