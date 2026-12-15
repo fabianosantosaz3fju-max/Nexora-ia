@@ -39,6 +39,7 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [ ] Definir nome do responsável pelo app e dados de suporte/privacidade.
 - [ ] Criar e guardar com segurança a chave de assinatura Android (keystore) e configurar os segredos no GitHub.
 - [ ] Gerar APK/AAB de release assinado; o APK de depuração não é artefato de distribuição.
+- [ ] Confirmar que `apksigner verify --verbose` aprova o APK antes de disponibilizá-lo.
 - [ ] Confirmar que o fluxo de release valida o keystore, o alias e a senha da chave privada antes de compilar.
 - [ ] Testar instalação e atualização da versão assinada.
 - [ ] Fazer revisão final e autorizar a entrega.
