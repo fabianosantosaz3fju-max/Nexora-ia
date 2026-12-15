@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private String selectedAgent = "Cérebro";
     private String lastAnswer = "";
     private boolean workflowRunning = false;
+    private boolean singleAgentRunning = false;
     private String currentPage = "Início";
     private SharedPreferences projectPrefs;
     private String savedTopic = "";
@@ -672,7 +673,7 @@ public class MainActivity extends Activity {
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
-                if (workflowRunning) {
+                if (workflowRunning || singleAgentRunning) {
                     Toast.makeText(this, "Aguarde a operação atual terminar antes de trocar de projeto.", Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -695,7 +696,7 @@ public class MainActivity extends Activity {
             remove.setTextSize(11); remove.setBackground(shape(Color.rgb(85, 38, 48), 12));
             card.addView(remove, new LinearLayout.LayoutParams(-1, 42));
             remove.setOnClickListener(v -> {
-                if (workflowRunning && projectId.equals(currentProjectId)) {
+                if ((workflowRunning || singleAgentRunning) && projectId.equals(currentProjectId)) {
                     Toast.makeText(this, "Não é possível excluir o projeto enquanto as IAs estão trabalhando nele.", Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -831,9 +832,11 @@ public class MainActivity extends Activity {
         }
     }
     private void runSingle(String agent, String prompt, Button run, TextView output) {
+        if (workflowRunning || singleAgentRunning) { Toast.makeText(this, "Aguarde a operação atual terminar antes de iniciar outra IA.", Toast.LENGTH_SHORT).show(); return; }
         if (prompt.trim().isEmpty()) { Toast.makeText(this,"Descreva o que precisa primeiro.",Toast.LENGTH_SHORT).show(); return; }
         if (agent.equals("Marketing")) projectPrefs.edit().putString("marketing_prompt", prompt).apply();
         else if (agent.equals("Vendedora")) projectPrefs.edit().putString("sales_prompt", prompt).apply();
+        singleAgentRunning = true;
         run.setEnabled(false); run.setText("TRABALHANDO...");
         network.execute(() -> {
             String answer = "";
@@ -855,6 +858,7 @@ public class MainActivity extends Activity {
                     editor.apply();
                     updateCurrentProjectAgentResult(agent, prompt, value);
                 }
+                singleAgentRunning = false;
                 run.setEnabled(true);
                 run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA");
             });
@@ -889,7 +893,7 @@ public class MainActivity extends Activity {
     }
 
     private void startWorkflow(Button launch, boolean resume) {
-        if (workflowRunning) return;
+        if (workflowRunning || singleAgentRunning) { Toast.makeText(this, "Aguarde a IA atual terminar antes de iniciar a operação completa.", Toast.LENGTH_SHORT).show(); return; }
         String topic = productInput.getText().toString().trim();
         if (topic.isEmpty()) { Toast.makeText(this,"Informe o produto que deseja criar.",Toast.LENGTH_SHORT).show(); return; }
         if (resume && (!topic.equals(savedTopic) || !(savedWorkflowLog.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false)))) {
