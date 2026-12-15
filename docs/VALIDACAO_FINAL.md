@@ -47,7 +47,7 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 
 
 - [x] Esquema inicial D1 para pedidos, eventos PayPal e permissões criado em `migrations/0001_payments_and_entitlements.sql`.
-- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`. (A sintaxe foi verificada em SQLite local; D1 real ainda pendente.)
+- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`. (a execução da migração ainda precisa ser validada em SQLite ou D1 de teste).
 - [ ] Implementar e testar endpoints PayPal, validação de webhooks e consulta de permissões; o esquema sozinho não habilita pagamentos.
 
 ## Validações automatizadas já realizadas
@@ -62,6 +62,6 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [x] Build Android #83 concluído integralmente com sucesso no GitHub Actions (execução `49433185956`).
 
 ## Estado atual conhecido
-- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração ainda exigem execução na conta Cloudflare.\n- Teste local em SQLite em memória confirmou que a migração cria as três tabelas principais; isso não substitui teste no Cloudflare D1.\n- O repositório contém o código Android e o Worker.
+- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração ainda exigem execução na conta Cloudflare.\n- O repositório contém o código Android e o Worker.
 - Os testes automatizados do Worker e builds de depuração têm histórico de sucesso; consultar Actions para o estado mais recente.
 - A publicação atual do Worker, o binding de limite, testes em aparelho físico, conta/fluxo PayPal e assinatura de release exigem ações externas e não são confirmados por um commit.
