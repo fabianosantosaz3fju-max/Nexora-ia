@@ -847,6 +847,11 @@ public class MainActivity extends Activity {
             }
         });
 
+        space(root, 12);
+        Button exportLeads = button("⇩  EXPORTAR CLIENTES (CSV)");
+        exportLeads.setTextSize(12);
+        root.addView(exportLeads, new LinearLayout.LayoutParams(-1, 46));
+        exportLeads.setOnClickListener(v -> exportLeadsCsv());
         space(root, 18);
         JSONArray leads;
         try { leads = new JSONArray(projectPrefs.getString("leads_json", "[]")); }
@@ -906,6 +911,35 @@ public class MainActivity extends Activity {
                 .setTitle("Excluir interessado?").setMessage("O cadastro será removido deste aparelho.")
                 .setNegativeButton("CANCELAR", (d, w) -> d.dismiss())
                 .setPositiveButton("EXCLUIR", (d, w) -> deleteLead(id)).show());
+        }
+    }
+
+    private String csvCell(String value) {
+        String safe = value == null ? "" : value.replace("\\r", " ").replace("\\n", " ");
+        return "\\"" + safe.replace("\\"", "\\"\\"") + "\\"";
+    }
+
+    private void exportLeadsCsv() {
+        try {
+            JSONArray leads = new JSONArray(projectPrefs.getString("leads_json", "[]"));
+            if (leads.length() == 0) {
+                Toast.makeText(this, "Cadastre pelo menos um interessado antes de exportar.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            StringBuilder csv = new StringBuilder("\\uFEFFNome;E-mail;Telefone;Interesse;Etapa;Data de cadastro\\n");
+            for (int i = 0; i < leads.length(); i++) {
+                JSONObject lead = leads.optJSONObject(i);
+                if (lead == null) continue;
+                csv.append(csvCell(lead.optString("name"))).append(';')
+                    .append(csvCell(lead.optString("email"))).append(';')
+                    .append(csvCell(lead.optString("phone"))).append(';')
+                    .append(csvCell(lead.optString("interest"))).append(';')
+                    .append(csvCell(lead.optString("stage", "Novo"))).append(';')
+                    .append(csvCell(lead.optString("created"))).append('\\n');
+            }
+            createTextExport(csv.toString(), "clientes_robo_4_em_1.csv");
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível preparar a exportação.", Toast.LENGTH_SHORT).show();
         }
     }
 
