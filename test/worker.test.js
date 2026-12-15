@@ -212,3 +212,46 @@ test("os quatro agentes são reconhecidos e usam limites de saída próprios", a
     assert.match(sent.systemInstruction.parts[0].text, new RegExp(item.name));
   }
 });
+
+test("envia sinal de cancelamento com limite de tempo ao provedor", async () => {
+  let timeoutSignal;
+  globalThis.fetch = async (_url, options) => {
+    timeoutSignal = options.signal;
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "Resposta dentro do prazo" }] }, finishReason: "STOP" }]
+    }), { status: 200 });
+  };
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste de tempo limite" })
+  }), { GEMINI_API_KEY: "secret" });
+  assert.equal(response.status, 200);
+  assert.ok(timeoutSignal instanceof AbortSignal);
+});
+
+test("converte falha de autenticação do provedor em erro de configuração", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "invalid key" } }), { status: 403 });
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "criadora", message: "Crie um material" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.match(data.error, /chave ou a permissão/);
+});
+
+test("recusa resposta válida do provedor sem texto utilizável", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [] }, finishReason: "STOP" }]
+  }), { status: 200 });
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "marketing", message: "Crie uma legenda" })
+  }), { GEMINI_API_KEY: "secret" });
+  const data = await response.json();
+  assert.equal(response.status, 502);
+  assert.match(data.error, /não retornou texto/);
+});
