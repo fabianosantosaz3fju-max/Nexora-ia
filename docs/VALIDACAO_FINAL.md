@@ -1,71 +1,60 @@
 # Validação final — ROBÔ 4 EM 1
 
-Este checklist separa validações automatizadas de verificações que exigem acesso às contas e a um aparelho Android real. Não marcar uma etapa como concluída apenas porque o código foi enviado ao GitHub.
+Este checklist é a fonte de verdade para o fechamento. Código existente, teste automatizado, configuração externa e validação em aparelho são estados diferentes; não marcar uma etapa como concluída sem evidência.
 
-## 1. Compilação Android
-- [x] Build de depuração concluído com sucesso no GitHub Actions (build #83).
-- [ ] Baixar o artefato de depuração somente para testes internos.
-- [ ] Instalar em aparelho Android físico e confirmar abertura, navegação e ausência de encerramentos inesperados.
-- [ ] Verificar área segura: barra de status, recortes de tela e navegação inferior.
+## 1. Código e integração Android
+- [x] Interface Android com Início, Produto, Marketing, Vendas, Equipe e Projetos.
+- [x] Fluxo dos quatro agentes, retomada, persistência local e biblioteca de projetos implementados.
+- [x] Exportação PDF e textos, compartilhamento e revisão humana implementados.
+- [x] Build Android de depuração aprovado no GitHub Actions (build #84, execução 49436872703).
+- [ ] Integrar o Android aos endpoints PayPal `/api/paypal/orders` e `/api/paypal/access`.
+- [ ] Gerar e armazenar token de comprador com SecureRandom em armazenamento privado; nunca registrar esse token.
+- [ ] Abrir aprovação PayPal em navegador externo e consultar acesso novamente após retorno/retomada.
+- [ ] Testar no aparelho Android físico: navegação, barras do sistema, fluxo de agentes, PDFs, compartilhamento, projetos e retomada.
 
-## 2. Fluxos do aplicativo
-- [ ] Criar projeto novo e executar cada agente individualmente.
-- [ ] Executar o fluxo completo das quatro IAs.
-- [ ] Confirmar que Marketing e Vendas ficam associados ao projeto correto.
-- [ ] Fechar e reabrir o aplicativo; confirmar restauração do projeto e dos resultados.
-- [ ] Interromper um fluxo em andamento e testar a retomada sem duplicar etapas.
-- [ ] Testar falha de rede, resposta vazia, limite do provedor e nova tentativa.
-- [ ] Exportar PDF curto e longo; conferir páginas, títulos, sumário e conteúdo.
-- [ ] Compartilhar PDF e textos em outro aplicativo.
-- [ ] Excluir projeto e confirmar que ele deixa de aparecer na biblioteca.
+## 2. Worker, Gemini e proteção
+- [x] Worker contém `/health`, `/api/chat`, `/api/paypal/orders`, `/api/paypal/access` e `/api/paypal/webhook`.
+- [x] API valida entrada, limita corpos, trata erros do provedor e mantém segredos fora do APK.
+- [x] Rotas de checkout/acesso falham fechadas sem D1, rate limiter ou IP Cloudflare.
+- [x] Testes automatizados do Worker e persistência D1/SQLite aprovados na execução #68 (49439975133).
+- [ ] Publicar a versão atual do Worker na conta Cloudflare.
+- [ ] Configurar o binding `API_RATE_LIMITER` em `wrangler.toml` e confirmar HTTP 429.
+- [ ] Confirmar `GEMINI_API_KEY` como Secret e validar `/health` com `aiConfigured: true` e `rateLimitConfigured: true`.
+- [ ] Testar os quatro agentes a partir do APK contra o Worker publicado.
 
-## 3. API Cloudflare e Gemini
-- [ ] Publicar manualmente a versão atual de `src/index.js` no Worker `robo-4-em-1-api`.
-- [ ] Manter `GEMINI_API_KEY` somente como Secret no Cloudflare.
-- [ ] Configurar o binding nativo `API_RATE_LIMITER` em `wrangler.toml`, seguindo `docs/CONFIGURAR_RATE_LIMIT.md`; escolher namespace ID exclusivo e testar HTTP 429.
-- [ ] Consultar `/health` e confirmar `ok: true`, `aiConfigured: true` e `rateLimitConfigured: true`.
-- [ ] Testar os quatro agentes pelo aplicativo, não apenas pelo endpoint de saúde.
-- [ ] Confirmar resposta HTTP 429 ao exceder a política de limite.
-- [ ] Revisar exposição pública, abuso e custos antes de divulgar o endpoint.
+## 3. Cloudflare D1
+- [x] Migração `migrations/0001_payments_and_entitlements.sql` criada.
+- [x] Migração e ciclo de vida de pagamento validados em SQLite no CI.
+- [ ] Criar banco D1 na conta Cloudflare.
+- [ ] Configurar binding `PAYMENTS_DB` e aplicar a migração remotamente.
+- [ ] Verificar tabelas e índices no D1 remoto.
 
-## 4. Pagamentos PayPal
-- [ ] Definir o que será vendido: compra única, assinatura ou ambos.
-- [ ] Confirmar conta PayPal Business e país/moeda de recebimento.
-- [ ] Definir preço, descrição, política de reembolso e suporte.
-- [ ] Implementar confirmação de pagamento validada no servidor; nunca confiar apenas no retorno visual do aplicativo.
-- [ ] Testar compra e cancelamento em ambiente Sandbox antes de ativar produção.
+## 4. PayPal — somente compra única em USD nesta versão
+- [x] Criação de ordem com preço e moeda definidos exclusivamente no servidor.
+- [x] Verificação de assinatura do webhook com PayPal e processamento idempotente de captura concluída.
+- [x] Liberação de permissão no D1 somente após consultar e validar a captura diretamente no PayPal.
+- [x] Endpoint de consulta de permissão por token de posse anônimo.
+- [ ] Definir e aprovar produto, preço em USD, descrição, política de reembolso e suporte.
+- [ ] Configurar `PAYPAL_ENV=sandbox`, `PAYMENT_PRODUCT_CODE`, `PAYMENT_AMOUNT_MINOR`, `PAYMENT_CURRENCY=USD`, URLs HTTPS de retorno/cancelamento.
+- [ ] Configurar Secrets `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` e `PAYPAL_WEBHOOK_ID` no Cloudflare.
+- [ ] Cadastrar webhook Sandbox e confirmar entrega real.
+- [ ] Executar compra, cancelamento e consulta de acesso em Sandbox.
+- [ ] Não ativar Live até concluir a revisão de segurança, suporte, privacidade e reembolsos.
 
-## 5. Distribuição
-- [ ] Definir nome do responsável pelo app e dados de suporte/privacidade.
-- [ ] Criar e guardar com segurança a chave de assinatura Android (keystore) e configurar os segredos no GitHub, seguindo `docs/ASSINATURA_ANDROID.md`.
-- [ ] Gerar APK/AAB de release assinado; o APK de depuração não é artefato de distribuição.
-- [ ] Confirmar que `apksigner verify --verbose` aprova o APK antes de disponibilizá-lo.
-- [ ] Conferir o arquivo `app-release.apk.sha256` para validar a integridade do APK baixado.
-- [ ] Confirmar que o fluxo de release valida o keystore, o alias e a senha da chave privada antes de compilar.
-- [ ] Testar instalação e atualização da versão assinada.
-- [ ] Fazer revisão final e autorizar a entrega.
+**Limites conhecidos:** o token atual é uma identidade anônima de posse, não uma conta verificada; perder o token significa perder a identidade de acesso. Assinaturas recorrentes e processamento automático de reembolsos não fazem parte desta versão.
 
-## 6. Banco de dados e persistência
-- [x] Esquema inicial D1 para pedidos, eventos PayPal e permissões criado em `migrations/0001_payments_and_entitlements.sql`.
-- [x] Migração executada em SQLite temporário no CI; tabelas, índices, reaplicação e restrições básicas validadas (execução #29).
-- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão. Seguir `docs/CONFIGURAR_D1.md`.
-- [ ] Implementar e testar endpoints PayPal, validação de webhooks e consulta de permissões; o esquema sozinho não habilita pagamentos.
+## 5. APK de distribuição
+- [x] Workflow de release assinado criado com validação de keystore, alias e senhas.
+- [ ] Criar keystore próprio e guardar cópia segura fora do repositório.
+- [ ] Configurar os GitHub Secrets exigidos pelo workflow de release.
+- [ ] Executar release assinado e validar com `apksigner verify --verbose`.
+- [ ] Instalar o APK assinado em aparelho físico e validar abertura e atualização.
+- [ ] Conferir o SHA-256 do artefato e autorizar a entrega final.
 
-## Validações automatizadas já realizadas
-- [x] Build Android de depuração #83 aprovado no GitHub Actions (execução `49433185956`).
-- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.
-- [x] Testes da camada de persistência PayPal aprovados na execução #24 (`49434101452`); a execução #23 foi cancelada pela concorrência.
-- [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
-- [x] Testes confirmam que `/health`, preflight CORS e solicitações inválidas não consomem cota por IP.
-- [x] Testes confirmam que a API bloqueia com HTTP 503 se o IP não estiver disponível com rate limit ativo ou se o rate limiter falhar, sem chamar o Gemini.
-- [x] Fluxo de release assinado criado com validação de segredos, keystore, alias e senha da chave privada antes da compilação.
-- [x] Workflows com permissões mínimas de leitura, limites de tempo e controle de concorrência.
-- [x] Checkout dos workflows com `persist-credentials: false` para evitar credenciais Git persistentes no runner.
-- [x] Build Android #83 concluído integralmente com sucesso no GitHub Actions (execução `49433185956`).
-- [x] Execução #29 (`49436521247`) aprovou os testes da API e a validação automatizada da migração D1 em SQLite.
+## 6. Critério de encerramento
+O projeto só será declarado final quando:
+1. Os itens obrigatórios Android, Worker, D1 e PayPal Sandbox estiverem testados de ponta a ponta.
+2. O APK de release estiver assinado e validado.
+3. A instalação e os fluxos principais tiverem sido verificados em aparelho Android real.
 
-## Estado atual conhecido
-- Guia de configuração Cloudflare D1 criado em `docs/CONFIGURAR_D1.md`; banco/binding/migração remota ainda exigem execução na conta Cloudflare.
-- O repositório contém o código Android e o Worker.
-- A migração tem validação local automatizada; isso não substitui a aplicação no Cloudflare D1.
-- A publicação atual do Worker, o binding de limite, testes em aparelho físico, conta/fluxo PayPal e assinatura de release exigem ações externas e não são confirmados por um commit.
+Build de depuração não é APK final de distribuição. Testes automatizados não substituem configuração Cloudflare/PayPal nem testes no dispositivo.
