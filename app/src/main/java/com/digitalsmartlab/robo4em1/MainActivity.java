@@ -316,6 +316,34 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Ainda não existe um projeto para exportar.", Toast.LENGTH_SHORT).show();
             return;
         }
+        final String content = savedProductContent == null ? "" : savedProductContent.trim();
+        ArrayList<String> issues = new ArrayList<>();
+        if (content.length() < 900) issues.add("O conteúdo está curto para uma edição inicial completa.");
+        String lower = content.toLowerCase(java.util.Locale.ROOT);
+        String[] required = {"sumário", "introdução", "capítulo", "checklist", "conclusão"};
+        for (String section : required) {
+            if (!lower.contains(section)) issues.add("Seção não identificada: " + section + ".");
+        }
+        if (content.contains("[AVISO: a resposta atingiu o limite de tamanho e pode estar incompleta.]")) {
+            issues.add("A resposta da Criadora foi sinalizada como possivelmente incompleta.");
+        }
+        if (!productReviewed) issues.add("O conteúdo ainda não foi marcado como revisado por você.");
+        if (!issues.isEmpty()) {
+            StringBuilder warning = new StringBuilder("A verificação automática encontrou pontos para revisar:\\n\\n");
+            for (String issue : issues) warning.append("• ").append(issue).append("\\n");
+            warning.append("\\nA verificação é estrutural e não confirma a exatidão dos fatos. Você pode voltar e revisar ou exportar identificado como rascunho.");
+            new AlertDialog.Builder(this)
+                .setTitle("Revisão recomendada")
+                .setMessage(warning.toString())
+                .setNegativeButton("VOLTAR E REVISAR", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("EXPORTAR COMO RASCUNHO", (dialog, which) -> launchPdfDocument())
+                .show();
+            return;
+        }
+        launchPdfDocument();
+    }
+
+    private void launchPdfDocument() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/pdf");
