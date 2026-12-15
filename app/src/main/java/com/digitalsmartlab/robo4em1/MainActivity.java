@@ -647,7 +647,7 @@ public class MainActivity extends Activity {
                     if (marketingSaved.isEmpty()) marketingSaved = agentResults.optString("Marketing", "");
                     if (salesSaved.isEmpty()) salesSaved = agentResults.optString("Vendedora", "");
                 } catch (Exception ignored) { }
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).apply();
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", agentResultsJson).putString("marketing_result", marketingSaved).putString("sales_result", salesSaved).putString("marketing_prompt", item.optString("marketingPrompt", "")).putString("sales_prompt", item.optString("salesPrompt", "")).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -832,7 +832,7 @@ public class MainActivity extends Activity {
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
             savedProductContent="";
             productReviewed=false;
-            projectPrefs.edit().remove("saved_product_content").putBoolean("product_reviewed", false).putString("saved_agent_results","{}").putString("marketing_result","").putString("sales_result","").apply();
+            projectPrefs.edit().remove("saved_product_content").putBoolean("product_reviewed", false).putString("saved_agent_results","{}").putString("marketing_result","").putString("sales_result","").putString("marketing_prompt","").putString("sales_prompt","").apply();
         }
         projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
         launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
