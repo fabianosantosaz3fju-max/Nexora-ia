@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private LinearLayout root, content, logBox;
     private EditText productInput, chatInput;
     private Button exportPdfButton;
-    private TextView workflowStatus, workflowLog, chatMessages, pageTitle;
+    private TextView workflowStatus, workflowLog, chatMessages, pageTitle, apiStatusView;
     private String selectedAgent = "Cérebro";
     private String lastAnswer = "";
     private boolean workflowRunning = false;
@@ -176,8 +176,10 @@ public class MainActivity extends Activity {
         LinearLayout status = column(); status.setPadding(15,14,15,14); status.setBackground(shape(panel,16));
         status.addView(text("EQUIPE DE INTELIGÊNCIA ARTIFICIAL",12,purple,true));
         status.addView(text("Criadora  •  Vendedora  •  Marketing  •  Cérebro",14,white,true));
-        status.addView(text("API conectada no teste anterior. A execução depende da internet.",11,muted,false));
+        apiStatusView = text("Verificando conexão com o servidor...",11,muted,false);
+        status.addView(apiStatusView);
         root.addView(status);
+        checkApiHealth(apiStatusView);
         space(root,14);
         Button start = button(workflowRunning ? "OPERAÇÃO EM ANDAMENTO..." : "▶  LIGAR AS IAs");
         start.setTextSize(17); root.addView(start,new LinearLayout.LayoutParams(-1,60));
@@ -193,6 +195,51 @@ public class MainActivity extends Activity {
         addShortcut("🗂  Meus projetos","Abrir produtos já criados e salvos","Projetos");
         if (!lastAnswer.isEmpty()) { space(root,15); root.addView(text("ÚLTIMO RESULTADO",14,purple,true)); root.addView(text(lastAnswer,12,white,false)); }
     }
+    private void checkApiHealth(TextView target) {
+        network.execute(() -> {
+            String status;
+            int color;
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(BACKEND_URL.replace("/api/chat", "/health")).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder raw = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) raw.append(line);
+                }
+                JSONObject data = new JSONObject(raw.toString());
+                if (code == 200 && data.optBoolean("ok") && data.optBoolean("aiConfigured")) {
+                    status = "Servidor online • IA configurada";
+                    color = green;
+                } else if (code == 200 && data.optBoolean("ok")) {
+                    status = "Servidor online • chave da IA não configurada";
+                    color = Color.rgb(255, 190, 90);
+                } else {
+                    status = "Servidor indisponível no momento (HTTP " + code + ")";
+                    color = Color.rgb(255, 150, 130);
+                }
+            } catch (Exception e) {
+                status = "Não foi possível verificar o servidor. Confira a internet.";
+                color = Color.rgb(255, 150, 130);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final String result = status;
+            final int resultColor = color;
+            runOnUiThread(() -> {
+                if (!isFinishing() && target != null) {
+                    target.setText(result);
+                    target.setTextColor(resultColor);
+                }
+            });
+        });
+    }
+
     private void addShortcut(String title, String sub, String page) {
         LinearLayout c = column(); c.setPadding(13,10,13,10); c.setBackground(shape(panel,13));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.topMargin=7; root.addView(c,p);
