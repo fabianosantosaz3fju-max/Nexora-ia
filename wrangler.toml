@@ -8,3 +8,11 @@ REQUIRE_RATE_LIMIT = "true"
 
 [observability]
 enabled = false
+
+[[ratelimits]]
+name = "API_RATE_LIMITER"
+namespace_id = "2026121501"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
