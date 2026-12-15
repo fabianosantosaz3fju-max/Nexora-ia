@@ -679,6 +679,10 @@ public class MainActivity extends Activity {
                         updated.put(item);
                     }
                     projectPrefs.edit().putString("projects_json", updated.toString()).apply();
+                    if (removed && projectId.equals(currentProjectId)) {
+                        currentProjectId = "";
+                        projectPrefs.edit().remove("current_project_id").apply();
+                    }
                     Toast.makeText(this, removed ? "Projeto excluído desta lista." : "Projeto não encontrado.", Toast.LENGTH_SHORT).show();
                     showPage("Projetos");
                 } catch (Exception e) {
@@ -785,11 +789,33 @@ public class MainActivity extends Activity {
                 if (agent.equals("Marketing")) editor.putString("marketing_result", value);
                 else if (agent.equals("Vendedora")) editor.putString("sales_result", value);
                 editor.apply();
+                updateCurrentProjectAgentResult(agent, prompt, value);
                 run.setEnabled(true);
                 run.setText(agent.equals("Marketing")?"GERAR PLANO DE MARKETING":"PREPARAR OFERTA DE VENDA");
             });
         });
     }
+    private void updateCurrentProjectAgentResult(String agent, String prompt, String value) {
+        if (currentProjectId == null || currentProjectId.isEmpty()) return;
+        try {
+            JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
+            for (int i = projects.length() - 1; i >= 0; i--) {
+                JSONObject item = projects.optJSONObject(i);
+                if (item == null || !currentProjectId.equals(item.optString("id"))) continue;
+                if (agent.equals("Marketing")) {
+                    item.put("marketingResult", value);
+                    item.put("marketingPrompt", prompt);
+                } else if (agent.equals("Vendedora")) {
+                    item.put("salesResult", value);
+                    item.put("salesPrompt", prompt);
+                }
+                projects.put(i, item);
+                projectPrefs.edit().putString("projects_json", projects.toString()).apply();
+                return;
+            }
+        } catch (Exception ignored) { }
+    }
+
     private void startWorkflow(Button launch, boolean resume) {
         if (workflowRunning) return;
         String topic = productInput.getText().toString().trim();
