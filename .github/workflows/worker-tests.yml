@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: robo-4-em-1-worker-tests
-  cancel-in-progress: true
+  group: robo-4-em-1-worker-tests-v2
+  cancel-in-progress: false
 
 jobs:
   test:
