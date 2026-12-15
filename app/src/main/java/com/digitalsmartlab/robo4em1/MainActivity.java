@@ -744,6 +744,16 @@ public class MainActivity extends Activity {
                         ? "[Parte anterior resumida para caber no limite. Contexto mais recente:]\n" + context.substring(Math.max(0, context.length() - Math.max(0, available - 90)))
                         : context;
                     String answer=requestAgent(agentKeyFor(name),prompt+safeContext);
+                    // Não marca uma etapa como concluída se o provedor avisou que cortou a resposta.
+                    // Assim, o botão de retomada poderá refazer somente essa etapa.
+                    if (answer.contains("[AVISO: a resposta atingiu o limite de tamanho e pode estar incompleta.]")) {
+                        if ("Criadora".equals(name)) {
+                            savedProductContent = answer;
+                            projectPrefs.edit().putString("saved_product_content", answer).apply();
+                        }
+                        log.append(answer).append("\\n\\n");
+                        throw new Exception("A resposta de " + name + " ficou incompleta por limite de tamanho. A etapa poderá ser refeita ao continuar o projeto.");
+                    }
                     if ("Criadora".equals(name)) {
                         savedProductContent = answer;
                         projectPrefs.edit().putString("saved_product_content", answer).apply();
