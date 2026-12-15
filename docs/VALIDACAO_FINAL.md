@@ -45,6 +45,11 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [ ] Testar instalação e atualização da versão assinada.
 - [ ] Fazer revisão final e autorizar a entrega.
 
+
+- [x] Esquema inicial D1 para pedidos, eventos PayPal e permissões criado em `migrations/0001_payments_and_entitlements.sql`.
+- [ ] Criar banco D1 de teste, aplicar e validar a migração; configurar binding no Worker somente após revisão.
+- [ ] Implementar e testar endpoints PayPal, validação de webhooks e consulta de permissões; o esquema sozinho não habilita pagamentos.
+
 ## Validações automatizadas já realizadas
 - [x] Build Android de depuração #82 aprovado no GitHub Actions (execução `49431066710`).
 - [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.
