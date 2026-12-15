@@ -69,11 +69,33 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, service: "robo-4-em-1-api", aiConfigured: Boolean(env.GEMINI_API_KEY) });
+      return json({
+        ok: true,
+        service: "robo-4-em-1-api",
+        aiConfigured: Boolean(env.GEMINI_API_KEY),
+        rateLimitConfigured: Boolean(env.API_RATE_LIMITER)
+      });
     }
 
     if (request.method !== "POST" || url.pathname !== "/api/chat") {
       return json({ ok: false, error: "Rota não encontrada." }, 404);
+    }
+
+    // O binding API_RATE_LIMITER deve ser criado no Cloudflare antes da liberação pública.
+    // Sem binding, a API continua funcionando, mas não possui limite por IP.
+    if (env.API_RATE_LIMITER) {
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      try {
+        const { success } = await env.API_RATE_LIMITER.limit({ key: clientIp });
+        if (!success) {
+          const limited = json({ ok: false, error: "Muitas solicitações. Aguarde um minuto e tente novamente." }, 429);
+          const headers = new Headers(limited.headers);
+          headers.set("Retry-After", "60");
+          return new Response(limited.body, { status: 429, headers });
+        }
+      } catch {
+        return json({ ok: false, error: "Proteção temporariamente indisponível. Tente novamente mais tarde." }, 503);
+      }
     }
 
     if (!env.GEMINI_API_KEY) {
