@@ -172,3 +172,47 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
     entitlementCreated: Number(entitlement?.meta?.changes || 0) === 1
   };
 }
+
+
+/**
+ * Revokes a one-time purchase entitlement after the Worker independently
+ * verifies a completed PayPal refund. Use D1 batch so order and access state
+ * change atomically. Never call from client-provided refund claims.
+ */
+export async function revokeVerifiedOneTimeRefund(db, payment) {
+  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
+    throw new TypeError("Binding D1 com suporte a batch indisponível.");
+  }
+  const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
+  const captureId = requiredText(payment?.captureId, "captureId", 200);
+
+  const markRefunded = db.prepare(
+    `UPDATE payment_orders
+        SET status = 'refunded',
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE paypal_order_id = ?
+        AND paypal_capture_id = ?
+        AND status = 'completed'
+        AND purchase_type = 'one_time'`
+  ).bind(paypalOrderId, captureId);
+
+  const revokeAccess = db.prepare(
+    `UPDATE access_entitlements
+        SET status = 'revoked'
+      WHERE source_order_id = (
+        SELECT id FROM payment_orders
+         WHERE paypal_order_id = ?
+           AND paypal_capture_id = ?
+           AND status = 'refunded'
+           AND purchase_type = 'one_time'
+         LIMIT 1
+      )
+        AND status = 'active'`
+  ).bind(paypalOrderId, captureId);
+
+  const results = await db.batch([markRefunded, revokeAccess]);
+  return {
+    orderRefunded: Number(results?.[0]?.meta?.changes || 0) === 1,
+    entitlementRevoked: Number(results?.[1]?.meta?.changes || 0) === 1
+  };
+}
