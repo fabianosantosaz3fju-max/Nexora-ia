@@ -147,3 +147,6 @@ Continuam necessários `PAYPAL_WEBHOOK_ID` e binding D1 `PAYMENTS_DB` para confi
 - A tela de retorno não pode conceder acesso. A confirmação confiável permanece no webhook verificado.
 - É necessário implementar limite de frequência específico para criação de ordens, além do rate limit geral de IA.
 - A configuração acima está documentada, mas não foi aplicada no Cloudflare. Nenhuma compra real/Sandbox foi executada nesta etapa.
+
+
+A rota de criação de pedidos também exige `API_RATE_LIMITER` e `CF-Connecting-IP`; sem a proteção de borda configurada, responde `503`. Usa uma chave separada com prefixo `checkout:` no mesmo binding, para não misturar a contagem de checkout com a de chamadas de IA. O limite efetivo depende da configuração Cloudflare desse binding.
