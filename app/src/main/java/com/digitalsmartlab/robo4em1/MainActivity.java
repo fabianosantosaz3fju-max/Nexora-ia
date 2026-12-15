@@ -1,6 +1,7 @@
 package com.digitalsmartlab.robo4em1;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -654,29 +655,37 @@ public class MainActivity extends Activity {
         }
     }
     private void deleteProject(String projectId, String topic, String created) {
-        try {
-            JSONArray current = new JSONArray(projectPrefs.getString("projects_json", "[]"));
-            JSONArray updated = new JSONArray();
-            boolean removed = false;
-            for (int i = 0; i < current.length(); i++) {
-                JSONObject item = current.optJSONObject(i);
-                if (item == null) continue;
-                boolean sameProject = !projectId.isEmpty()
-                    ? projectId.equals(item.optString("id"))
-                    : topic.equals(item.optString("topic")) && created.equals(item.optString("created"));
-                if (!removed && sameProject) {
-                    removed = true;
-                    continue;
+        new AlertDialog.Builder(this)
+            .setTitle("Excluir projeto?")
+            .setMessage("O projeto \"" + topic + "\" será removido da biblioteca deste aparelho. Esta ação não pode ser desfeita.")
+            .setNegativeButton("CANCELAR", (dialog, which) -> dialog.dismiss())
+            .setPositiveButton("EXCLUIR", (dialog, which) -> {
+                try {
+                    JSONArray current = new JSONArray(projectPrefs.getString("projects_json", "[]"));
+                    JSONArray updated = new JSONArray();
+                    boolean removed = false;
+                    for (int i = 0; i < current.length(); i++) {
+                        JSONObject item = current.optJSONObject(i);
+                        if (item == null) continue;
+                        boolean sameProject = !projectId.isEmpty()
+                            ? projectId.equals(item.optString("id"))
+                            : topic.equals(item.optString("topic")) && created.equals(item.optString("created"));
+                        if (!removed && sameProject) {
+                            removed = true;
+                            continue;
+                        }
+                        updated.put(item);
+                    }
+                    projectPrefs.edit().putString("projects_json", updated.toString()).apply();
+                    Toast.makeText(this, removed ? "Projeto excluído desta lista." : "Projeto não encontrado.", Toast.LENGTH_SHORT).show();
+                    showPage("Projetos");
+                } catch (Exception e) {
+                    Toast.makeText(this, "Não foi possível excluir o projeto.", Toast.LENGTH_SHORT).show();
                 }
-                updated.put(item);
-            }
-            projectPrefs.edit().putString("projects_json", updated.toString()).apply();
-            Toast.makeText(this, removed ? "Projeto excluído desta lista." : "Projeto não encontrado.", Toast.LENGTH_SHORT).show();
-            showPage("Projetos");
-        } catch (Exception e) {
-            Toast.makeText(this, "Não foi possível excluir o projeto.", Toast.LENGTH_SHORT).show();
-        }
+            })
+            .show();
     }
+
     private void updateLatestProjectReview() {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
