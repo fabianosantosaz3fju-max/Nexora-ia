@@ -1,5 +1,5 @@
 import { createPayPalCheckoutOrder, getPayPalCapture, verifyPayPalWebhook } from "./payments/paypal.js";
-import { attachPayPalOrderId, claimWebhookEvent, completeVerifiedOneTimeOrder, createPendingOrder, findActiveEntitlement, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
+import { attachPayPalOrderId, claimWebhookEvent, completeVerifiedOneTimeOrder, createPendingOrder, failUnlinkedCreatedOrder, findActiveEntitlement, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
 
 const AGENTS = {
   criadora: {
@@ -143,11 +143,12 @@ export default {
         return json({ ok: false, error: "Identificador de comprador ou produto inválido." }, 400);
       }
 
+      let localOrderId = null;
       try {
         // Guest identity is a 256-bit client-held bearer secret. Only its hash
         // is persisted; never accept a buyer_id directly from the request.
         const buyerId = await hashBuyerToken(body.buyerToken);
-        const localOrderId = crypto.randomUUID();
+        localOrderId = crypto.randomUUID();
         await createPendingOrder(env.PAYMENTS_DB, {
           id: localOrderId,
           purchaseType: "one_time",
@@ -172,6 +173,13 @@ export default {
           status: "pending"
         }, 201);
       } catch {
+        if (localOrderId) {
+          try {
+            await failUnlinkedCreatedOrder(env.PAYMENTS_DB, localOrderId);
+          } catch {
+            // Preserve generic error response; reconciliation can inspect D1.
+          }
+        }
         return json({ ok: false, error: "Não foi possível criar o pedido PayPal. Tente novamente." }, 502);
       }
     }
