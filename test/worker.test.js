@@ -82,6 +82,31 @@ test("aplica rate limit por IP quando o binding está configurado", async () => 
   assert.match(data.error, /Muitas solicitações/);
 });
 
+test("bloqueio por IP impede chamada ao provedor Gemini", async () => {
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "Não deveria ser chamado." }] }, finishReason: "STOP" }]
+    }), { status: 200 });
+  };
+
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "CF-Connecting-IP": "203.0.113.40"
+    },
+    body: JSON.stringify({ agent: "marketing", message: "Teste bloqueado" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: { limit: async () => ({ success: false }) }
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(providerCalled, false);
+});
+
 test("falha fechada se o binding de rate limit apresentar erro", async () => {
   const response = await worker.fetch(request("/api/chat", {
     method: "POST",
