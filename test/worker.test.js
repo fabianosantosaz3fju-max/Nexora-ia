@@ -294,3 +294,39 @@ test("recusa resposta válida do provedor sem texto utilizável", async () => {
   assert.equal(response.status, 502);
   assert.match(data.error, /não retornou texto/);
 });
+
+
+test("permite a solicitação quando o rate limit autoriza o IP", async () => {
+  let receivedKey;
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "Operação autorizada." }] }, finishReason: "STOP" }]
+    }), { status: 200 });
+  };
+
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "CF-Connecting-IP": "203.0.113.25"
+    },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste de autorização" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: {
+      limit: async ({ key }) => {
+        receivedKey = key;
+        return { success: true };
+      }
+    }
+  });
+
+  const data = await response.json();
+  assert.equal(receivedKey, "203.0.113.25");
+  assert.equal(providerCalled, true);
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.answer, "Operação autorizada.");
+});
