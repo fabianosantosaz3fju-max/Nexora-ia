@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   claimWebhookEvent,
   updateWebhookEventStatus,
-  findOrderByPayPalId
+  findOrderByPayPalId,
+  createPendingOrder,
+  attachPayPalOrderId
 } from "../src/payments/store.js";
 
 function fakeDb({ changes = 1, first = null } = {}) {
@@ -69,4 +71,51 @@ test("busca pedido por ID PayPal com consulta parametrizada", async () => {
   assert.deepEqual(await findOrderByPayPalId(db, "PAYPAL-ORDER-1"), expected);
   assert.match(db.calls[0].sql, /WHERE paypal_order_id = \?/);
   assert.deepEqual(db.calls[0].values, ["PAYPAL-ORDER-1"]);
+});
+
+
+test("cria pedido local pendente com valores definidos pelo servidor", async () => {
+  const db = fakeDb();
+  assert.equal(await createPendingOrder(db, {
+    id: "local-1",
+    purchaseType: "one_time",
+    productCode: "digital-guide",
+    buyerId: "user-123",
+    amountMinor: 1990,
+    currency: "usd"
+  }), true);
+  assert.match(db.calls[0].sql, /INSERT INTO payment_orders/);
+  assert.deepEqual(db.calls[0].values, [
+    "local-1", "one_time", "digital-guide", "user-123", 1990, "USD"
+  ]);
+  assert.match(db.calls[0].sql, /'created'/);
+});
+
+test("recusa dados inválidos ao criar pedido local", async () => {
+  const db = fakeDb();
+  const valid = {
+    id: "local-1",
+    purchaseType: "one_time",
+    productCode: "guide",
+    buyerId: "user-1",
+    amountMinor: 1990,
+    currency: "USD"
+  };
+  await assert.rejects(() => createPendingOrder(db, { ...valid, amountMinor: 0 }), /inteiro positivo/);
+  await assert.rejects(() => createPendingOrder(db, { ...valid, currency: "US" }), /currency inválida/);
+  await assert.rejects(() => createPendingOrder(db, { ...valid, purchaseType: "free" }), /purchaseType inválido/);
+  assert.equal(db.calls.length, 0);
+});
+
+test("associa ID PayPal somente a pedido local ainda não enviado", async () => {
+  const db = fakeDb();
+  assert.equal(await attachPayPalOrderId(db, "local-1", "PAYPAL-ORDER-1"), true);
+  assert.match(db.calls[0].sql, /status = 'pending'/);
+  assert.match(db.calls[0].sql, /status = 'created'/);
+  assert.deepEqual(db.calls[0].values, ["PAYPAL-ORDER-1", "local-1"]);
+});
+
+test("não permite associar novamente um ID PayPal a pedido já alterado", async () => {
+  const db = fakeDb({ changes: 0 });
+  assert.equal(await attachPayPalOrderId(db, "local-1", "PAYPAL-ORDER-1"), false);
 });
