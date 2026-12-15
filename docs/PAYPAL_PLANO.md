@@ -70,3 +70,8 @@ O módulo `src/payments/store.js` prepara operações parametrizadas para o bind
 - `findOrderByPayPalId`: consulta um pedido por ID PayPal usando parâmetro SQL.
 
 O módulo não recebe payload bruto e não valida a assinatura PayPal. A rota de webhook deverá validar a autenticidade com o PayPal antes de chamar `claimWebhookEvent`. Ele ainda não está ligado a rotas públicas nem a um binding D1 no Worker.
+
+
+## Verificação local do esquema (14/12/2026)
+
+A migração foi executada em uma instância SQLite em memória para verificar sintaxe e criação das três tabelas principais: `payment_orders`, `paypal_webhook_events` e `access_entitlements`. Isso é um teste de sintaxe/estrutura, não substitui aplicar a migração em um banco Cloudflare D1 de teste. O binding remoto, a aplicação real da migração e a integração das rotas continuam pendentes.
