@@ -4,6 +4,7 @@ compatibility_date = "2026-12-14"
 
 [vars]
 GEMINI_MODEL = "gemini-3.5-flash-lite"
+REQUIRE_RATE_LIMIT = "true"
 
 [observability]
 enabled = false
