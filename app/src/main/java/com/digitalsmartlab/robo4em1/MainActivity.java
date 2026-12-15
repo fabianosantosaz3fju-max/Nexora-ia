@@ -849,8 +849,15 @@ public class MainActivity extends Activity {
                     item.put("salesResult", value);
                     item.put("salesPrompt", prompt);
                 }
-                projects.put(i, item);
-                projectPrefs.edit().putString("projects_json", projects.toString()).apply();
+                JSONObject agentResults;
+                try { agentResults = new JSONObject(item.optString("agentResults", "{}")); }
+                catch (Exception ignored) { agentResults = new JSONObject(); }
+                agentResults.put(agent, value);
+                item.put("agentResults", agentResults.toString());
+                projectPrefs.edit()
+                    .putString("saved_agent_results", agentResults.toString())
+                    .putString("projects_json", projects.toString())
+                    .apply();
                 return;
             }
         } catch (Exception ignored) { }
