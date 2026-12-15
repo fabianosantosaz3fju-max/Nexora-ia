@@ -383,6 +383,49 @@ test("recusa resposta válida do provedor sem texto utilizável", async () => {
 });
 
 
+test("falha com segurança se o IP não estiver disponível com rate limit ativo", async () => {
+  let limiterCalled = false;
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    return new Response("{}");
+  };
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste sem IP" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: {
+      limit: async () => {
+        limiterCalled = true;
+        return { success: true };
+      }
+    }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(limiterCalled, false);
+  assert.equal(providerCalled, false);
+});
+
+test("falha com segurança se o rate limiter lançar erro", async () => {
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    return new Response("{}");
+  };
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.90" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste de falha" })
+  }), {
+    GEMINI_API_KEY: "secret",
+    API_RATE_LIMITER: { limit: async () => { throw new Error("limiter unavailable"); } }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(providerCalled, false);
+});
+
 test("permite a solicitação quando o rate limit autoriza o IP", async () => {
   let receivedKey;
   let providerCalled = false;
