@@ -1,0 +1,62 @@
+const EVENT_TYPES = new Set(["received", "processed", "ignored", "failed"]);
+
+function requiredText(value, field, maxLength = 255) {
+  if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
+    throw new TypeError(`${field} inválido.`);
+  }
+  return value.trim();
+}
+
+/**
+ * Claims a PayPal webhook event exactly once.
+ * Returns true only for the first insert; duplicate event IDs return false.
+ * The caller must verify the PayPal webhook signature before calling this.
+ */
+export async function claimWebhookEvent(db, event) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const eventId = requiredText(event?.id, "event.id", 200);
+  const eventType = requiredText(event?.event_type, "event.event_type", 200);
+  const resourceType = typeof event?.resource_type === "string"
+    ? event.resource_type.slice(0, 100)
+    : null;
+  const payloadSha256 = typeof event?.payloadSha256 === "string" &&
+    /^[a-f0-9]{64}$/i.test(event.payloadSha256)
+    ? event.payloadSha256.toLowerCase()
+    : null;
+
+  const result = await db.prepare(
+    `INSERT OR IGNORE INTO paypal_webhook_events
+      (event_id, event_type, resource_type, payload_sha256, processing_status)
+     VALUES (?, ?, ?, ?, 'received')`
+  ).bind(eventId, eventType, resourceType, payloadSha256).run();
+
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+export async function updateWebhookEventStatus(db, eventId, status) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const id = requiredText(eventId, "eventId", 200);
+  if (!EVENT_TYPES.has(status)) throw new TypeError("Status do evento inválido.");
+
+  const result = await db.prepare(
+    `UPDATE paypal_webhook_events
+       SET processing_status = ?,
+           processed_at = CASE WHEN ? IN ('processed', 'ignored') THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE processed_at END
+     WHERE event_id = ?`
+  ).bind(status, status, id).run();
+
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+export async function findOrderByPayPalId(db, paypalOrderId) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const id = requiredText(paypalOrderId, "paypalOrderId", 200);
+  return db.prepare(
+    `SELECT id, paypal_order_id, paypal_capture_id, purchase_type, product_code,
+            buyer_id, amount_minor, currency, status, paypal_subscription_id,
+            created_at, updated_at, completed_at
+       FROM payment_orders
+      WHERE paypal_order_id = ?
+      LIMIT 1`
+  ).bind(id).first();
+}
