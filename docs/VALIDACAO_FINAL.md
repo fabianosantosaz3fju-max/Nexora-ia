@@ -4,6 +4,7 @@ Este checklist é a fonte de verdade para o fechamento. Código existente, teste
 
 ## 1. Código e integração Android
 - [x] Interface Android com Início, Produto, Marketing, Vendas, Equipe e Projetos.
+- [x] Tela Clientes com cadastro local de interessados, e-mail/telefone, produto de interesse, etapas do funil, compartilhamento e exclusão.
 - [x] Fluxo dos quatro agentes, retomada, persistência local e biblioteca de projetos implementados.
 - [x] Exportação PDF e textos, compartilhamento e revisão humana implementados.
 - [x] Build Android de depuração aprovado no GitHub Actions (build #84, execução 49436872703).
