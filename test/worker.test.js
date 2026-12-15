@@ -107,7 +107,7 @@ test("encaminha agente válido ao Gemini e devolve resposta", async () => {
   assert.equal(data.truncated, false);
   assert.match(sent.url, /modelo-teste:generateContent/);
   assert.equal(sent.options.headers["x-goog-api-key"], "secret");
-  assert.equal(sent.payload.generationConfig.maxOutputTokens, 2400);
+  assert.equal(sent.payload.generationConfig.maxOutputTokens, 4200);
 });
 
 test("sinaliza resposta truncada pelo limite de tokens", async () => {
@@ -184,7 +184,7 @@ test("trata resposta não JSON do provedor como 502", async () => {
 
 test("os quatro agentes são reconhecidos e usam limites de saída próprios", async () => {
   const cases = [
-    { agent: "criadora", name: "Criadora", tokens: 2400 },
+    { agent: "criadora", name: "Criadora", tokens: 4200 },
     { agent: "vendedora", name: "Vendedora", tokens: 1200 },
     { agent: "marketing", name: "Marketing", tokens: 1200 },
     { agent: "cerebro", name: "Cérebro", tokens: 1600 }
