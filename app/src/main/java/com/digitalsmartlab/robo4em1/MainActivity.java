@@ -419,7 +419,61 @@ public class MainActivity extends Activity {
                 }
             }
 
-            int pageNumber = 2;
+            // Calcula a página real de cada seção para montar o sumário.
+            ArrayList<String> tocTitles = new ArrayList<>();
+            ArrayList<Integer> tocPages = new ArrayList<>();
+            int simulatedPage = 3;
+            float simulatedY = 70;
+            for (int i = 0; i < lines.size(); i++) {
+                String entry = lines.get(i);
+                boolean isHeading = headings.get(i);
+                float needed = entry.isEmpty() ? 9 : (isHeading ? 25 : 16);
+                if (simulatedY + needed >= pageHeight - 58) {
+                    simulatedPage++;
+                    simulatedY = 70;
+                }
+                if (isHeading && !entry.isEmpty() && tocTitles.size() < 32) {
+                    tocTitles.add(entry);
+                    tocPages.add(simulatedPage);
+                }
+                simulatedY += needed;
+            }
+
+            // Página de sumário.
+            PdfDocument.PageInfo tocInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 2).create();
+            PdfDocument.Page tocPage = document.startPage(tocInfo);
+            android.graphics.Canvas tocCanvas = tocPage.getCanvas();
+            tocCanvas.drawRect(0, 0, pageWidth, pageHeight, background);
+            tocCanvas.drawRect(0, 0, pageWidth, 7, accent);
+            tocCanvas.drawText("DIGITAL SMART LAB  /  " + coverTitle, margin, 34, footer);
+            tocCanvas.drawLine(margin, 45, pageWidth - margin, 45, footer);
+            Paint tocTitle = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tocTitle.setColor(Color.rgb(42, 30, 60));
+            tocTitle.setTextSize(20f);
+            tocTitle.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            tocCanvas.drawText("SUMÁRIO", margin, 88, tocTitle);
+            float tocY = 124;
+            if (tocTitles.isEmpty()) {
+                tocCanvas.drawText("Conteúdo organizado em sequência.", margin, tocY, body);
+            } else {
+                for (int i = 0; i < tocTitles.size() && tocY < pageHeight - 65; i++) {
+                    String entry = tocTitles.get(i);
+                    int pageRef = tocPages.get(i);
+                    tocCanvas.drawText(entry, margin, tocY, body);
+                    String pageText = String.valueOf(pageRef);
+                    tocCanvas.drawText(pageText, pageWidth - margin - body.measureText(pageText), tocY, body);
+                    tocY += 21;
+                }
+                if (tocTitles.size() > 32) {
+                    tocCanvas.drawText("Demais seções seguem na ordem do conteúdo.", margin, tocY + 8, footer);
+                }
+            }
+            tocCanvas.drawLine(margin, pageHeight - 43, pageWidth - margin, pageHeight - 43, footer);
+            tocCanvas.drawText("Digital Smart Lab", margin, pageHeight - 27, footer);
+            tocCanvas.drawText("Página 2", pageWidth - margin - footer.measureText("Página 2"), pageHeight - 27, footer);
+            document.finishPage(tocPage);
+
+            int pageNumber = 3;
             int index = 0;
             while (index < lines.size()) {
                 PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create();
