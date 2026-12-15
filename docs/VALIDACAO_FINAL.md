@@ -47,13 +47,14 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 
 ## Validações automatizadas já realizadas
 - [x] Build Android de depuração #82 aprovado no GitHub Actions (execução `49431066710`).
-- [x] Execuções de teste da API #14 a #20 aprovadas no GitHub Actions; execução #20 (`49433193477`) validou também os ajustes recentes do workflow.
+- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.
 - [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
 - [x] Testes confirmam que `/health`, preflight CORS e solicitações inválidas não consomem cota por IP.
+- [x] Testes confirmam que a API bloqueia com HTTP 503 se o IP não estiver disponível com rate limit ativo ou se o rate limiter falhar, sem chamar o Gemini.
 - [x] Fluxo de release assinado criado com validação de segredos, keystore, alias e senha da chave privada antes da compilação.
 - [x] Workflows com permissões mínimas de leitura, limites de tempo e controle de concorrência.
 - [x] Checkout dos workflows com `persist-credentials: false` para evitar credenciais Git persistentes no runner.
-- [ ] Build Android #83 concluir integralmente; compilação e upload do artefato já terminaram com sucesso, aguardando encerramento do job.
+- [x] Build Android #83 concluído integralmente com sucesso no GitHub Actions (execução `49433185956`).
 
 ## Estado atual conhecido
 - O repositório contém o código Android e o Worker.
