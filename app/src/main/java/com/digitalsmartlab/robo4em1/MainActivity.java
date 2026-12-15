@@ -43,6 +43,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final String BACKEND_URL = "https://robo-4-em-1-api.fabianovasconcelos260.workers.dev/api/chat";
     private static final int REQUEST_CREATE_PDF = 7101;
+    private static final int REQUEST_CREATE_TEXT = 7102;
+    private String pendingTextExport = "";
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final int bg = Color.rgb(10, 9, 17), panel = Color.rgb(25, 20, 39);
     private final int purple = Color.rgb(153, 92, 255), white = Color.rgb(246, 243, 255);
@@ -319,8 +321,34 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, REQUEST_CREATE_PDF);
     }
 
+    private void createTextExport(String value, String filename) {
+        if (value == null || value.trim().isEmpty() || value.equals("O resultado aparecerá aqui.") || value.equals("A oferta aparecerá aqui.")) {
+            Toast.makeText(this, "Gere o conteúdo antes de exportar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pendingTextExport = value;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, filename);
+        startActivityForResult(intent, REQUEST_CREATE_TEXT);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_CREATE_TEXT) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                if (output == null) throw new Exception("Não foi possível abrir o destino escolhido.");
+                output.write(pendingTextExport.getBytes(StandardCharsets.UTF_8));
+                Toast.makeText(this, "Arquivo de texto salvo.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Erro ao salvar arquivo: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            } finally {
+                pendingTextExport = "";
+            }
+            return;
+        }
         if (requestCode != REQUEST_CREATE_PDF || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri destination = data.getData();
         PdfDocument document = new PdfDocument();
@@ -541,6 +569,8 @@ public class MainActivity extends Activity {
         TextView result = text(projectPrefs.getString("marketing_result", "O resultado aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         Button copy = button("COPIAR MATERIAL DE MARKETING"); space(root,8); root.addView(copy);
         copy.setOnClickListener(v -> copyText(result.getText().toString(), "Material de marketing copiado."));
+        Button export = button("SALVAR MARKETING EM ARQUIVO TXT"); space(root,8); root.addView(export);
+        export.setOnClickListener(v -> createTextExport(result.getText().toString(), "Marketing_Digital_Smart_Lab.txt"));
         run.setOnClickListener(v -> runSingle("Marketing",chatInput.getText().toString(),run,result));
     }
     private void buildSales() {
@@ -550,6 +580,8 @@ public class MainActivity extends Activity {
         TextView result = text(projectPrefs.getString("sales_result", "A oferta aparecerá aqui."),12,white,false); result.setPadding(12,12,12,12); result.setBackground(shape(panel,14)); space(root,10); root.addView(result);
         Button copy = button("COPIAR OFERTA DE VENDA"); space(root,8); root.addView(copy);
         copy.setOnClickListener(v -> copyText(result.getText().toString(), "Oferta de venda copiada."));
+        Button export = button("SALVAR OFERTA EM ARQUIVO TXT"); space(root,8); root.addView(export);
+        export.setOnClickListener(v -> createTextExport(result.getText().toString(), "Oferta_de_Venda_Digital_Smart_Lab.txt"));
         run.setOnClickListener(v -> runSingle("Vendedora",chatInput.getText().toString(),run,result));
     }
     private void buildProjects() {
