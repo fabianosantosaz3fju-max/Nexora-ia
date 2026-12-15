@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
         savedWorkflowLog = projectPrefs.getString("saved_workflow_log", "");
         savedProductContent = projectPrefs.getString("saved_product_content", "");
         productReviewed = projectPrefs.getBoolean("product_reviewed", false);
+        currentProjectId = projectPrefs.getString("current_project_id", "");
         lastAnswer = projectPrefs.getString("last_answer", savedWorkflowLog);
         showPage("Início");
     }
@@ -635,6 +636,7 @@ public class MainActivity extends Activity {
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
                 currentProjectId = projectId;
+                projectPrefs.edit().putString("current_project_id", projectId).apply();
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
                 productReviewed = item.optBoolean("reviewed", false);
                 String agentResultsJson = item.optString("agentResults", "{}");
@@ -717,6 +719,7 @@ public class MainActivity extends Activity {
             }
             if (item == null) {
                 currentProjectId = String.valueOf(System.currentTimeMillis());
+                projectPrefs.edit().putString("current_project_id", currentProjectId).apply();
                 item = new JSONObject();
                 item.put("id", currentProjectId);
                 item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
@@ -799,6 +802,7 @@ public class MainActivity extends Activity {
         projectPrefs.edit().putBoolean("workflow_in_progress", true).apply();
         if (!resume) {
             currentProjectId = "";
+            projectPrefs.edit().remove("current_project_id").apply();
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
             savedProductContent="";
             productReviewed=false;
