@@ -400,8 +400,10 @@ public class MainActivity extends Activity {
                     headings.add(false);
                     continue;
                 }
-                boolean isHeading = value.equals(value.toUpperCase(java.util.Locale.ROOT))
-                    && value.length() > 2 && value.length() < 90;
+                boolean markdownHeading = value.matches("^#{1,6}\\s+.*");
+                boolean isHeading = markdownHeading || (value.equals(value.toUpperCase(java.util.Locale.ROOT))
+                    && value.length() > 2 && value.length() < 90);
+                if (markdownHeading) value = value.replaceFirst("^#{1,6}\\s+", "").trim();
                 String remaining = value;
                 while (!remaining.isEmpty()) {
                     Paint measure = isHeading ? section : body;
