@@ -849,8 +849,8 @@ public class MainActivity extends Activity {
             final String error=failure;
             runOnUiThread(() -> {
                 if (error != null) {
-                    output.setText(error);
-                    Toast.makeText(this, "Não foi possível gerar o material. Seu resultado anterior foi preservado.", Toast.LENGTH_LONG).show();
+                    // Mantém o texto anterior visível; a falha é comunicada sem apagar o resultado salvo.
+                    Toast.makeText(this, error + " O resultado anterior foi mantido.", Toast.LENGTH_LONG).show();
                 } else {
                     output.setText(value);
                     lastAnswer=value;
