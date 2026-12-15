@@ -764,9 +764,19 @@ public class MainActivity extends Activity {
             item.put("topic", topic);
             item.put("log", log);
             item.put("productContent", savedProductContent == null ? "" : savedProductContent);
-            item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
-            item.put("marketingResult", projectPrefs.getString("marketing_result", ""));
-            item.put("salesResult", projectPrefs.getString("sales_result", ""));
+            JSONObject unifiedResults;
+            try { unifiedResults = new JSONObject(projectPrefs.getString("saved_agent_results", "{}")); }
+            catch (Exception ignored) { unifiedResults = new JSONObject(); }
+            String marketingValue = projectPrefs.getString("marketing_result", "");
+            String salesValue = projectPrefs.getString("sales_result", "");
+            if (!marketingValue.trim().isEmpty()) unifiedResults.put("Marketing", marketingValue);
+            if (!salesValue.trim().isEmpty()) unifiedResults.put("Vendedora", salesValue);
+            item.put("agentResults", unifiedResults.toString());
+            item.put("marketingResult", marketingValue);
+            item.put("salesResult", salesValue);
+            item.put("marketingPrompt", projectPrefs.getString("marketing_prompt", ""));
+            item.put("salesPrompt", projectPrefs.getString("sales_prompt", ""));
+            item.put("workflowInProgress", projectPrefs.getBoolean("workflow_in_progress", false));
             item.put("status", (log.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false)) ? "Parcial — revisar" : "Concluído");
             item.put("reviewed", productReviewed);
             if (existingIndex >= 0) projects.put(existingIndex, item);
