@@ -43,9 +43,10 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 - [ ] Fazer revisão final e autorizar a entrega.
 
 ## Validações automatizadas já realizadas
-- [x] Build Android de depuração #82 aprovado no GitHub Actions.
-- [x] Testes automatizados da API #12, #13, #14, #15 e #16 aprovados.
+- [x] Build Android de depuração #82 aprovado no GitHub Actions (execução `49431066710`).
+- [x] Execuções de teste da API #14 a #19 aprovadas no GitHub Actions; IDs e resultados podem ser conferidos na aba Actions do repositório.
 - [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
+- [x] Testes confirmam que `/health`, preflight CORS e solicitações inválidas não consomem cota por IP.
 - [x] Fluxo de release assinado criado com validação de segredos, keystore e alias antes da compilação.
 
 ## Estado atual conhecido
