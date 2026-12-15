@@ -1,5 +1,5 @@
 import { createPayPalCheckoutOrder, getPayPalCapture, verifyPayPalWebhook } from "./payments/paypal.js";
-import { attachPayPalOrderId, claimWebhookEvent, completeVerifiedOneTimeOrder, createPendingOrder, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
+import { attachPayPalOrderId, claimWebhookEvent, completeVerifiedOneTimeOrder, createPendingOrder, findActiveEntitlement, findOrderByPayPalId, updateWebhookEventStatus } from "./payments/store.js";
 
 const AGENTS = {
   criadora: {
@@ -65,6 +65,12 @@ function json(data, status = 200) {
       ...corsHeaders
     }
   });
+}
+
+async function hashBuyerToken(token) {
+  const normalized = token.toLowerCase();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export default {
@@ -140,9 +146,7 @@ export default {
       try {
         // Guest identity is a 256-bit client-held bearer secret. Only its hash
         // is persisted; never accept a buyer_id directly from the request.
-        const tokenBytes = new TextEncoder().encode(body.buyerToken.toLowerCase());
-        const digest = await crypto.subtle.digest("SHA-256", tokenBytes);
-        const buyerId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+        const buyerId = await hashBuyerToken(body.buyerToken);
         const localOrderId = crypto.randomUUID();
         await createPendingOrder(env.PAYMENTS_DB, {
           id: localOrderId,
@@ -169,6 +173,43 @@ export default {
         }, 201);
       } catch {
         return json({ ok: false, error: "Não foi possível criar o pedido PayPal. Tente novamente." }, 502);
+      }
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/paypal/access") {
+      if (!env.PAYMENTS_DB || typeof env.PAYMENTS_DB.prepare !== "function") {
+        return json({ ok: false, error: "Banco de pagamentos ainda não configurado." }, 503);
+      }
+      const expectedProduct = env.PAYMENT_PRODUCT_CODE;
+      const auth = request.headers.get("authorization") || "";
+      const tokenMatch = /^Bearer ([a-f0-9]{64})$/i.exec(auth);
+      if (!tokenMatch) return json({ ok: false, error: "Credencial de acesso inválida." }, 401);
+
+      const contentType = request.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return json({ ok: false, error: "Envie os dados no formato JSON." }, 415);
+      }
+      let body;
+      try {
+        body = JSON.parse(await readBodyLimited(request, 2048));
+      } catch {
+        return json({ ok: false, error: "Solicitação de acesso inválida." }, 400);
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          typeof body.productCode !== "string" || body.productCode !== expectedProduct) {
+        return json({ ok: false, error: "Produto inválido." }, 400);
+      }
+      try {
+        const buyerId = await hashBuyerToken(tokenMatch[1]);
+        const entitlement = await findActiveEntitlement(env.PAYMENTS_DB, buyerId, expectedProduct);
+        return json({
+          ok: true,
+          hasAccess: Boolean(entitlement),
+          productCode: expectedProduct,
+          status: entitlement ? "active" : "inactive"
+        });
+      } catch {
+        return json({ ok: false, error: "Não foi possível consultar o acesso." }, 503);
       }
     }
 
