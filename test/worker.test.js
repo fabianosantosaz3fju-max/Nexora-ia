@@ -514,17 +514,18 @@ test("webhook PayPal verifica assinatura antes de registrar evento", async () =>
   const response = await worker.fetch(request("/api/paypal/webhook", {
     method: "POST",
     headers,
-    body: JSON.stringify({ id: "WH-EVENT-1", event_type: "PAYMENT.CAPTURE.COMPLETED", resource_type: "capture" })
+    body: JSON.stringify({ id: "WH-EVENT-1", event_type: "CHECKOUT.ORDER.APPROVED", resource_type: "checkout-order" })
   }), env);
   const data = await response.json();
   assert.equal(response.status, 202);
   assert.equal(data.received, true);
-  assert.equal(data.duplicate, false);
+  assert.equal(data.processing, "ignored");
+  assert.equal(data.duplicate, undefined);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].url, "https://api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature");
   assert.equal(dbCalls.length, 1);
   assert.match(dbCalls[0].sql, /INSERT OR IGNORE INTO paypal_webhook_events/);
-  assert.deepEqual(dbCalls[0].values, ["WH-EVENT-1", "PAYMENT.CAPTURE.COMPLETED", "capture", null]);
+  assert.deepEqual(dbCalls[0].values, ["WH-EVENT-1", "CHECKOUT.ORDER.APPROVED", "checkout-order", null]);
 });
 
 test("webhook PayPal inválido nunca grava evento", async () => {
