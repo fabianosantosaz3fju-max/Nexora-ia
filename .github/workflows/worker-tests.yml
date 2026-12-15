@@ -13,12 +13,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: robo-4-em-1-worker-tests
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
