@@ -222,3 +222,26 @@ test("consulta de acesso rejeita identidade ou produto vazios", async () => {
   await assert.rejects(() => findActiveEntitlement(db, "buyer-1", ""), /productCode inválido/);
   assert.equal(db.calls.length, 0);
 });
+
+
+test("permite nova entrega de webhook anteriormente marcada como falha", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...values) {
+        calls.push({ sql, values });
+        return { async run() {
+          return { meta: { changes: calls.length === 1 ? 0 : 1 } };
+        } };
+      } };
+    }
+  };
+  const claimed = await claimWebhookEvent(db, {
+    id: "event-retry",
+    event_type: "PAYMENT.CAPTURE.COMPLETED"
+  });
+  assert.equal(claimed, true);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].sql, /processing_status = 'failed'/);
+  assert.deepEqual(calls[1].values, ["event-retry"]);
+});
