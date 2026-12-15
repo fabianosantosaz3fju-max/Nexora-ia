@@ -599,3 +599,89 @@ test("webhook PayPal exige D1 e rejeita JSON malformado", async () => {
   }), { PAYMENTS_DB: { prepare() {} } });
   assert.equal(malformed.status, 400);
 });
+
+
+test("checkout cria pedido com preço do servidor e identidade anônima em hash", async () => {
+  const fetchCalls = [];
+  globalThis.fetch = async (url, options) => {
+    fetchCalls.push({ url: String(url), options });
+    if (String(url).endsWith("/v1/oauth2/token")) {
+      return Response.json({ access_token: "server-token" });
+    }
+    return Response.json({
+      id: "PAYPAL-CHECKOUT-1",
+      links: [{ rel: "approve", href: "https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-CHECKOUT-1" }]
+    });
+  };
+  const dbCalls = [];
+  const env = {
+    PAYMENTS_DB: {
+      prepare(sql) {
+        return { bind(...values) {
+          dbCalls.push({ sql, values });
+          return { async run() { return { meta: { changes: 1 } }; } };
+        } };
+      }
+    },
+    PAYMENT_PRODUCT_CODE: "digital-guide",
+    PAYMENT_AMOUNT_MINOR: "2599",
+    PAYMENT_CURRENCY: "USD",
+    PAYPAL_ENV: "sandbox",
+    PAYPAL_CLIENT_ID: "client",
+    PAYPAL_CLIENT_SECRET: "secret",
+    PAYPAL_RETURN_URL: "https://example.com/return",
+    PAYPAL_CANCEL_URL: "https://example.com/cancel"
+  };
+  const buyerToken = "a".repeat(64);
+  const response = await worker.fetch(request("/api/paypal/orders", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ buyerToken, productCode: "digital-guide", amountMinor: 1 })
+  }), env);
+  const data = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(data.ok, true);
+  assert.equal(data.status, "pending");
+  assert.equal(data.approvalUrl, "https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-CHECKOUT-1");
+  assert.equal(dbCalls.length, 2);
+  assert.equal(dbCalls[0].sql.includes("INSERT INTO payment_orders"), true);
+  assert.equal(dbCalls[0].values[1], "one_time");
+  assert.equal(dbCalls[0].values[2], "digital-guide");
+  assert.notEqual(dbCalls[0].values[3], buyerToken);
+  assert.match(dbCalls[0].values[3], /^[a-f0-9]{64}$/);
+  assert.equal(dbCalls[0].values[4], 2599);
+  assert.equal(dbCalls[0].values[5], "USD");
+  assert.equal(dbCalls[1].values[0], "PAYPAL-CHECKOUT-1");
+  const paypalPayload = JSON.parse(fetchCalls[1].options.body);
+  assert.equal(paypalPayload.purchase_units[0].amount.value, "25.99");
+  assert.equal(paypalPayload.purchase_units[0].amount.value === "0.01", false);
+});
+
+test("checkout recusa comprador inválido e catálogo ausente sem chamar PayPal", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; return Response.json({}); };
+  const base = {
+    PAYMENTS_DB: { prepare() { throw new Error("não deve acessar D1"); } },
+    PAYPAL_ENV: "sandbox",
+    PAYPAL_CLIENT_ID: "client",
+    PAYPAL_CLIENT_SECRET: "secret"
+  };
+  const noCatalog = await worker.fetch(request("/api/paypal/orders", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ buyerToken: "a".repeat(64) })
+  }), base);
+  assert.equal(noCatalog.status, 503);
+  const invalidBuyer = await worker.fetch(request("/api/paypal/orders", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ buyerToken: "short" })
+  }), {
+    ...base,
+    PAYMENT_PRODUCT_CODE: "digital-guide",
+    PAYMENT_AMOUNT_MINOR: "2599",
+    PAYMENT_CURRENCY: "USD"
+  });
+  assert.equal(invalidBuyer.status, 400);
+  assert.equal(called, false);
+});
