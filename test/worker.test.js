@@ -687,3 +687,71 @@ test("checkout recusa comprador inválido e catálogo ausente sem chamar PayPal"
   assert.equal(invalidBuyer.status, 400);
   assert.equal(called, false);
 });
+
+
+test("consulta de acesso usa token bearer em hash e identidade do produto do servidor", async () => {
+  const dbCalls = [];
+  const env = {
+    PAYMENT_PRODUCT_CODE: "digital-guide",
+    API_RATE_LIMITER: { async limit() { return { success: true }; } },
+    PAYMENTS_DB: {
+      prepare(sql) {
+        return { bind(...values) {
+          dbCalls.push({ sql, values });
+          return { async first() {
+            return { id: "entitlement-1", status: "active" };
+          } };
+        } };
+      }
+    }
+  };
+  const buyerToken = "b".repeat(64);
+  const response = await worker.fetch(request("/api/paypal/access", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "authorization": `Bearer ${buyerToken}`,
+      "CF-Connecting-IP": "203.0.113.11"
+    },
+    body: JSON.stringify({ productCode: "digital-guide" })
+  }), env);
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.hasAccess, true);
+  assert.equal(data.status, "active");
+  assert.equal(dbCalls.length, 1);
+  assert.match(dbCalls[0].sql, /buyer_id = \?/);
+  assert.notEqual(dbCalls[0].values[0], buyerToken);
+  assert.match(dbCalls[0].values[0], /^[a-f0-9]{64}$/);
+  assert.equal(dbCalls[0].values[1], "digital-guide");
+});
+
+test("consulta de acesso nega token inválido e produto fora do catálogo", async () => {
+  let dbCalled = false;
+  const env = {
+    PAYMENT_PRODUCT_CODE: "digital-guide",
+    API_RATE_LIMITER: { async limit() { return { success: true }; } },
+    PAYMENTS_DB: { prepare() { dbCalled = true; throw new Error("não deve consultar"); } }
+  };
+  const invalidToken = await worker.fetch(request("/api/paypal/access", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "authorization": "Bearer not-a-token",
+      "CF-Connecting-IP": "203.0.113.11"
+    },
+    body: JSON.stringify({ productCode: "digital-guide" })
+  }), env);
+  assert.equal(invalidToken.status, 401);
+  const invalidProduct = await worker.fetch(request("/api/paypal/access", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "authorization": `Bearer ${"c".repeat(64)}`,
+      "CF-Connecting-IP": "203.0.113.11"
+    },
+    body: JSON.stringify({ productCode: "another-product" })
+  }), env);
+  assert.equal(invalidProduct.status, 400);
+  assert.equal(dbCalled, false);
+});
