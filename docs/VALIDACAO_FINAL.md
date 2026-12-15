@@ -6,6 +6,7 @@ Este checklist é a fonte de verdade para o fechamento. Código existente, teste
 - [x] Interface Android com Início, Produto, Marketing, Vendas, Equipe e Projetos.
 - [x] Tela Clientes com cadastro local de interessados, e-mail/telefone, produto de interesse, etapas do funil, compartilhamento e exclusão.
 - [x] Exportação do CRM em CSV UTF-8 e atalho para preparar abordagem personalizada pela Vendedora; envio continua sob aprovação humana.
+- [x] Busca local por nome, e-mail, telefone e interesse, com filtro por etapa do funil.
 - [x] Fluxo dos quatro agentes, retomada, persistência local e biblioteca de projetos implementados.
 - [x] Exportação PDF e textos, compartilhamento e revisão humana implementados.
 - [x] Build Android de depuração aprovado no GitHub Actions (build #84, execução 49436872703).
