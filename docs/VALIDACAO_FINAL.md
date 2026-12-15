@@ -22,7 +22,7 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 ## 3. API Cloudflare e Gemini
 - [ ] Publicar manualmente a versão atual de `src/index.js` no Worker `robo-4-em-1-api`.
 - [ ] Manter `GEMINI_API_KEY` somente como Secret no Cloudflare.
-- [ ] Criar o binding de Rate Limiting `API_RATE_LIMITER` com chave por IP e política inicial conservadora.
+- [ ] Configurar o binding nativo `API_RATE_LIMITER` em `wrangler.toml`, seguindo `docs/CONFIGURAR_RATE_LIMIT.md`; escolher namespace ID exclusivo e testar HTTP 429.
 - [ ] Consultar `/health` e confirmar `ok: true`, `aiConfigured: true` e `rateLimitConfigured: true`.
 - [ ] Testar os quatro agentes pelo aplicativo, não apenas pelo endpoint de saúde.
 - [ ] Confirmar resposta HTTP 429 ao exceder a política de limite.
@@ -52,7 +52,7 @@ Este checklist separa validações automatizadas de verificações que exigem ac
 
 ## Validações automatizadas já realizadas
 - [x] Build Android de depuração #83 aprovado no GitHub Actions (execução `49433185956`).
-- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.\n- [ ] Testes da camada de persistência PayPal: execuções #23 e #24 foram iniciadas/encaminhadas, mas ainda não há conclusão confirmada.
+- [x] Execuções de teste da API #14 a #22 aprovadas no GitHub Actions; execução #22 (`49433480434`) validou bloqueio seguro quando falta IP ou o rate limiter falha.\n- [x] Testes da camada de persistência PayPal aprovados na execução #24 (`49434101452`); a execução #23 foi cancelada pela concorrência.
 - [x] Teste de bloqueio: IP acima do limite recebe HTTP 429 antes de qualquer chamada ao Gemini.
 - [x] Testes confirmam que `/health`, preflight CORS e solicitações inválidas não consomem cota por IP.
 - [x] Testes confirmam que a API bloqueia com HTTP 503 se o IP não estiver disponível com rate limit ativo ou se o rate limiter falhar, sem chamar o Gemini.
