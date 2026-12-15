@@ -30,7 +30,18 @@ export async function claimWebhookEvent(db, event) {
      VALUES (?, ?, ?, ?, 'received')`
   ).bind(eventId, eventType, resourceType, payloadSha256).run();
 
-  return Number(result?.meta?.changes || 0) === 1;
+  if (Number(result?.meta?.changes || 0) === 1) return true;
+
+  // PayPal retries deliveries after transient failures. Re-open only failed
+  // events; an event already being processed or completed remains a duplicate.
+  const retry = await db.prepare(
+    `UPDATE paypal_webhook_events
+        SET processing_status = 'received',
+            processed_at = NULL
+      WHERE event_id = ?
+        AND processing_status = 'failed'`
+  ).bind(eventId).run();
+  return Number(retry?.meta?.changes || 0) === 1;
 }
 
 export async function updateWebhookEventStatus(db, eventId, status) {
