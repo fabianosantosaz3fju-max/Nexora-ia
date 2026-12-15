@@ -67,6 +67,13 @@ jobs:
       - name: Compilar APK release assinado
         run: gradle --no-daemon assembleRelease
 
+      - name: Verificar assinatura do APK
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+
       - name: Disponibilizar APK release
         uses: actions/upload-artifact@v4
         with:
