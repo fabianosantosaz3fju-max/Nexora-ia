@@ -93,3 +93,36 @@ test("usa endpoint Live somente quando explicitamente configurado", async () => 
   });
   assert.equal(tokenUrl, "https://api-m.paypal.com/v1/oauth2/token");
 });
+
+
+test("consulta captura diretamente no PayPal e usa ID codificado", async () => {
+  const calls = [];
+  const capture = {
+    id: "CAP-123",
+    status: "COMPLETED",
+    amount: { value: "19.99", currency_code: "USD" },
+    supplementary_data: { related_ids: { order_id: "ORDER-123" } }
+  };
+  const { getPayPalCapture } = await import("../src/payments/paypal.js");
+  const result = await getPayPalCapture(validEnv, "CAP-123", async (url, options) => {
+    calls.push({ url, options });
+    if (String(url).endsWith("/v1/oauth2/token")) return Response.json({ access_token: "oauth-token" });
+    return Response.json(capture);
+  });
+  assert.deepEqual(result, capture);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://api-m.sandbox.paypal.com/v2/payments/captures/CAP-123");
+  assert.equal(calls[1].options.method, "GET");
+  assert.equal(calls[1].options.headers.Authorization, "Bearer oauth-token");
+  assert.ok(calls[1].options.signal instanceof AbortSignal);
+});
+
+test("recusa ID de captura inválido antes de chamar PayPal", async () => {
+  const { getPayPalCapture } = await import("../src/payments/paypal.js");
+  let called = false;
+  await assert.rejects(() => getPayPalCapture(validEnv, "../capture", async () => {
+    called = true;
+    return Response.json({});
+  }), /captureId inválido/);
+  assert.equal(called, false);
+});
