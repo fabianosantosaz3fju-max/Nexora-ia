@@ -668,6 +668,10 @@ public class MainActivity extends Activity {
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
+                if (workflowRunning) {
+                    Toast.makeText(this, "Aguarde a operação atual terminar antes de trocar de projeto.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 currentProjectId = projectId;
                 projectPrefs.edit().putString("current_project_id", projectId).apply();
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
@@ -686,7 +690,13 @@ public class MainActivity extends Activity {
             Button remove = button("EXCLUIR");
             remove.setTextSize(11); remove.setBackground(shape(Color.rgb(85, 38, 48), 12));
             card.addView(remove, new LinearLayout.LayoutParams(-1, 42));
-            remove.setOnClickListener(v -> deleteProject(projectId, topic, created));
+            remove.setOnClickListener(v -> {
+                if (workflowRunning && projectId.equals(currentProjectId)) {
+                    Toast.makeText(this, "Não é possível excluir o projeto enquanto as IAs estão trabalhando nele.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                deleteProject(projectId, topic, created);
+            });
         }
     }
     private void deleteProject(String projectId, String topic, String created) {
