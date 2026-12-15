@@ -128,8 +128,13 @@ export default {
       return json({ ok: false, error: "A mensagem deve ter entre 1 e 8.000 caracteres." }, 400);
     }
 
+    // Em produção, não encaminhar chamadas pagas ao Gemini sem rate limit ativo.
+    // REQUIRE_RATE_LIMIT=true no Wrangler mantém o serviço fechado até configurar o binding.
+    if (env.REQUIRE_RATE_LIMIT === "true" && !env.API_RATE_LIMITER) {
+      return json({ ok: false, error: "Proteção de requisições ainda não foi configurada no servidor." }, 503);
+    }
+
     // Só solicitações válidas consomem a cota por IP.
-    // O binding deve ser configurado no Cloudflare antes da liberação pública.
     if (env.API_RATE_LIMITER) {
       // Sem o IP fornecido pela borda Cloudflare, não usar uma chave compartilhada.
       const clientIp = request.headers.get("CF-Connecting-IP");
