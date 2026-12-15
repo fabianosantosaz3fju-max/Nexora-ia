@@ -523,8 +523,9 @@ test("webhook PayPal verifica assinatura antes de registrar evento", async () =>
   assert.equal(data.duplicate, undefined);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].url, "https://api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature");
-  assert.equal(dbCalls.length, 1);
+  assert.equal(dbCalls.length, 2);
   assert.match(dbCalls[0].sql, /INSERT OR IGNORE INTO paypal_webhook_events/);
+  assert.match(dbCalls[1].sql, /UPDATE paypal_webhook_events/);
   assert.deepEqual(dbCalls[0].values, ["WH-EVENT-1", "CHECKOUT.ORDER.APPROVED", "checkout-order", null]);
 });
 
