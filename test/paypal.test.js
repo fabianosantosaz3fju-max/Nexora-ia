@@ -126,3 +126,58 @@ test("recusa ID de captura inválido antes de chamar PayPal", async () => {
   }), /captureId inválido/);
   assert.equal(called, false);
 });
+
+
+test("cria ordem PayPal Sandbox com valor do servidor e Request ID idempotente", async () => {
+  const { createPayPalCheckoutOrder } = await import("../src/payments/paypal.js");
+  const calls = [];
+  const env = {
+    ...validEnv,
+    PAYPAL_RETURN_URL: "https://example.com/paypal/return",
+    PAYPAL_CANCEL_URL: "https://example.com/paypal/cancel"
+  };
+  const result = await createPayPalCheckoutOrder(env, {
+    localOrderId: "local-order-123",
+    amountMinor: 2599,
+    currency: "USD"
+  }, async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/v1/oauth2/token")) return Response.json({ access_token: "oauth-token" });
+    return Response.json({
+      id: "PAYPAL-ORDER-123",
+      links: [{ rel: "approve", href: "https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-ORDER-123" }]
+    });
+  });
+  assert.deepEqual(result, {
+    id: "PAYPAL-ORDER-123",
+    approvalUrl: "https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-ORDER-123"
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://api-m.sandbox.paypal.com/v2/checkout/orders");
+  assert.equal(calls[1].options.headers["PayPal-Request-Id"], "local-order-123");
+  const payload = JSON.parse(calls[1].options.body);
+  assert.equal(payload.intent, "CAPTURE");
+  assert.equal(payload.purchase_units[0].amount.value, "25.99");
+  assert.equal(payload.purchase_units[0].amount.currency_code, "USD");
+  assert.equal(payload.purchase_units[0].custom_id, "local-order-123");
+});
+
+test("rejeita retorno inseguro e link de aprovação fora do PayPal", async () => {
+  const { createPayPalCheckoutOrder } = await import("../src/payments/paypal.js");
+  await assert.rejects(() => createPayPalCheckoutOrder({
+    ...validEnv,
+    PAYPAL_RETURN_URL: "http://example.com/return",
+    PAYPAL_CANCEL_URL: "https://example.com/cancel"
+  }, { localOrderId: "order-1", amountMinor: 1000, currency: "USD" }), /HTTPS/);
+  const env = {
+    ...validEnv,
+    PAYPAL_RETURN_URL: "https://example.com/return",
+    PAYPAL_CANCEL_URL: "https://example.com/cancel"
+  };
+  await assert.rejects(() => createPayPalCheckoutOrder(env, {
+    localOrderId: "order-1", amountMinor: 1000, currency: "USD"
+  }, async url => String(url).endsWith("/v1/oauth2/token")
+    ? Response.json({ access_token: "token" })
+    : Response.json({ id: "ORDER-1", links: [{ rel: "approve", href: "https://evil.example/approve" }] })
+  ), /link de aprovação inesperado/);
+});
