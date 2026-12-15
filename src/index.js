@@ -131,7 +131,11 @@ export default {
     // Só solicitações válidas consomem a cota por IP.
     // O binding deve ser configurado no Cloudflare antes da liberação pública.
     if (env.API_RATE_LIMITER) {
-      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      // Sem o IP fornecido pela borda Cloudflare, não usar uma chave compartilhada.
+      const clientIp = request.headers.get("CF-Connecting-IP");
+      if (!clientIp) {
+        return json({ ok: false, error: "Não foi possível validar a origem da solicitação." }, 503);
+      }
       try {
         const { success } = await env.API_RATE_LIMITER.limit({ key: clientIp });
         if (!success) {
