@@ -163,3 +163,6 @@ A rota `POST /api/paypal/access` foi adicionada:
 - Responde somente se há acesso ativo, sem expor dados de pedido ou comprador.
 
 O token continua sendo uma credencial anônima de posse. O Android ainda precisa gerar, persistir e enviar esse token com segurança; não existe recuperação de conta nesta arquitetura de convidado.
+
+
+Falhas ocorridas antes da associação do ID PayPal agora encerram o pedido local em estado `failed`, mas somente se ele ainda estiver em `created` e sem ID PayPal. Pedidos pendentes ou concluídos nunca são alterados por essa rotina de limpeza.
