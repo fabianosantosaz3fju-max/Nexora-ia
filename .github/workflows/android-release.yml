@@ -56,6 +56,9 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-release.jks"
           test -s "$RUNNER_TEMP/android-release.jks"
           keytool -list -keystore "$RUNNER_TEMP/android-release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          # Confirma também a senha da chave privada antes de iniciar o Gradle.
+          keytool -certreq -rfc -keystore "$RUNNER_TEMP/android-release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -file "$RUNNER_TEMP/android-release-validation.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/android-release-validation.csr"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
