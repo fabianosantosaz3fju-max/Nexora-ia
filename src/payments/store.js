@@ -60,3 +60,55 @@ export async function findOrderByPayPalId(db, paypalOrderId) {
       LIMIT 1`
   ).bind(id).first();
 }
+
+
+/**
+ * Creates a local pending order before contacting PayPal.
+ * Amount, currency, product and buyer identity must be resolved by trusted
+ * server-side configuration/authentication, never accepted blindly from APK.
+ */
+export async function createPendingOrder(db, order) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const id = requiredText(order?.id, "order.id", 200);
+  const purchaseType = order?.purchaseType;
+  if (purchaseType !== "one_time" && purchaseType !== "subscription") {
+    throw new TypeError("purchaseType inválido.");
+  }
+  const productCode = requiredText(order?.productCode, "productCode", 100);
+  const buyerId = requiredText(order?.buyerId, "buyerId", 200);
+  const amountMinor = order?.amountMinor;
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    throw new TypeError("amountMinor deve ser um inteiro positivo.");
+  }
+  const currency = requiredText(order?.currency, "currency", 3).toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new TypeError("currency inválida.");
+
+  const result = await db.prepare(
+    `INSERT INTO payment_orders
+      (id, purchase_type, product_code, buyer_id, amount_minor, currency, status)
+     VALUES (?, ?, ?, ?, ?, ?, 'created')`
+  ).bind(id, purchaseType, productCode, buyerId, amountMinor, currency).run();
+
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+/**
+ * Associates a PayPal order ID with a local order after PayPal creates it.
+ * Does not mark the order paid or grant access.
+ */
+export async function attachPayPalOrderId(db, localOrderId, paypalOrderId) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const localId = requiredText(localOrderId, "localOrderId", 200);
+  const paypalId = requiredText(paypalOrderId, "paypalOrderId", 200);
+  const result = await db.prepare(
+    `UPDATE payment_orders
+        SET paypal_order_id = ?,
+            status = 'pending',
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE id = ?
+        AND status = 'created'
+        AND paypal_order_id IS NULL`
+  ).bind(paypalId, localId).run();
+
+  return Number(result?.meta?.changes || 0) === 1;
+}
