@@ -477,3 +477,123 @@ test("permite a solicitação quando o rate limit autoriza o IP", async () => {
   assert.equal(data.ok, true);
   assert.equal(data.answer, "Operação autorizada.");
 });
+
+
+test("webhook PayPal verifica assinatura antes de registrar evento", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/v1/oauth2/token")) {
+      return Response.json({ access_token: "server-token" });
+    }
+    return Response.json({ verification_status: "SUCCESS" });
+  };
+  const dbCalls = [];
+  const env = {
+    PAYPAL_ENV: "sandbox",
+    PAYPAL_CLIENT_ID: "client",
+    PAYPAL_CLIENT_SECRET: "secret",
+    PAYPAL_WEBHOOK_ID: "WH-123",
+    PAYMENTS_DB: {
+      prepare(sql) {
+        return { bind(...values) {
+          dbCalls.push({ sql, values });
+          return { async run() { return { meta: { changes: 1 } }; } };
+        } };
+      }
+    }
+  };
+  const headers = {
+    "content-type": "application/json",
+    "paypal-auth-algo": "SHA256withRSA",
+    "paypal-cert-url": "https://api.paypal.com/cert/test",
+    "paypal-transmission-id": "transmission-1",
+    "paypal-transmission-sig": "signature",
+    "paypal-transmission-time": "2026-12-15T00:00:00Z"
+  };
+  const response = await worker.fetch(request("/api/paypal/webhook", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ id: "WH-EVENT-1", event_type: "PAYMENT.CAPTURE.COMPLETED", resource_type: "capture" })
+  }), env);
+  const data = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(data.received, true);
+  assert.equal(data.duplicate, false);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature");
+  assert.equal(dbCalls.length, 1);
+  assert.match(dbCalls[0].sql, /INSERT OR IGNORE INTO paypal_webhook_events/);
+  assert.deepEqual(dbCalls[0].values, ["WH-EVENT-1", "PAYMENT.CAPTURE.COMPLETED", "capture", null]);
+});
+
+test("webhook PayPal inválido nunca grava evento", async () => {
+  let dbCalled = false;
+  globalThis.fetch = async url => String(url).endsWith("/v1/oauth2/token")
+    ? Response.json({ access_token: "token" })
+    : Response.json({ verification_status: "FAILURE" });
+  const response = await worker.fetch(request("/api/paypal/webhook", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "paypal-auth-algo": "SHA256withRSA",
+      "paypal-cert-url": "https://api.paypal.com/cert/test",
+      "paypal-transmission-id": "transmission-1",
+      "paypal-transmission-sig": "bad-signature",
+      "paypal-transmission-time": "2026-12-15T00:00:00Z"
+    },
+    body: JSON.stringify({ id: "WH-EVENT-BAD", event_type: "PAYMENT.CAPTURE.COMPLETED" })
+  }), {
+    PAYPAL_ENV: "sandbox",
+    PAYPAL_CLIENT_ID: "client",
+    PAYPAL_CLIENT_SECRET: "secret",
+    PAYPAL_WEBHOOK_ID: "WH-123",
+    PAYMENTS_DB: { prepare() { dbCalled = true; throw new Error("must not write"); } }
+  });
+  assert.equal(response.status, 401);
+  assert.equal(dbCalled, false);
+});
+
+test("webhook PayPal duplicado é reconhecido sem duplicar registro", async () => {
+  globalThis.fetch = async url => String(url).endsWith("/v1/oauth2/token")
+    ? Response.json({ access_token: "token" })
+    : Response.json({ verification_status: "SUCCESS" });
+  const response = await worker.fetch(request("/api/paypal/webhook", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "paypal-auth-algo": "SHA256withRSA",
+      "paypal-cert-url": "https://api.paypal.com/cert/test",
+      "paypal-transmission-id": "transmission-1",
+      "paypal-transmission-sig": "signature",
+      "paypal-transmission-time": "2026-12-15T00:00:00Z"
+    },
+    body: JSON.stringify({ id: "WH-EVENT-DUP", event_type: "PAYMENT.CAPTURE.COMPLETED" })
+  }), {
+    PAYPAL_ENV: "sandbox",
+    PAYPAL_CLIENT_ID: "client",
+    PAYPAL_CLIENT_SECRET: "secret",
+    PAYPAL_WEBHOOK_ID: "WH-123",
+    PAYMENTS_DB: {
+      prepare() { return { bind() { return { async run() { return { meta: { changes: 0 } }; } }; } }; }
+    }
+  });
+  const data = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(data.duplicate, true);
+});
+
+test("webhook PayPal exige D1 e rejeita JSON malformado", async () => {
+  const missingDb = await worker.fetch(request("/api/paypal/webhook", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}"
+  }), {});
+  assert.equal(missingDb.status, 503);
+  const malformed = await worker.fetch(request("/api/paypal/webhook", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{bad"
+  }), { PAYMENTS_DB: { prepare() {} } });
+  assert.equal(malformed.status, 400);
+});
