@@ -30,6 +30,23 @@ test("health informa serviço e configuração sem expor segredo", async () => {
   assert.equal(JSON.stringify(data).includes("secret"), false);
 });
 
+test("bloqueia chamadas Gemini em produção quando rate limit não está configurado", async () => {
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    return new Response("{}", { status: 200 });
+  };
+  const response = await worker.fetch(request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.5" },
+    body: JSON.stringify({ agent: "cerebro", message: "Teste" })
+  }), { GEMINI_API_KEY: "secret", REQUIRE_RATE_LIMIT: "true" });
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.match(data.error, /Proteção de requisições/);
+  assert.equal(providerCalled, false);
+});
+
 test("health confirma rate limit ativo sem expor dados internos", async () => {
   const response = await worker.fetch(request("/health"), {
     GEMINI_API_KEY: "chave-nao-exibir",
