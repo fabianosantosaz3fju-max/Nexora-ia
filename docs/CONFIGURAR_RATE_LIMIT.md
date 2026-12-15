@@ -24,7 +24,11 @@ namespace_id = "SEU_NAMESPACE_ID_NUMERICO"
 
 O limite de 10 por 60 segundos é apenas um ponto inicial conservador. A API de rate limiting da Cloudflare é aproximada e os contadores são locais por localização; ela não é um limitador global estrito. O código atual usa o IP informado pelo cabeçalho `CF-Connecting-IP`, o que pode agrupar pessoas que compartilham NAT ou redes móveis.
 
-## 3. Publicar e verificar
+## 3. Bloqueio preventivo e publicação
+
+A configuração versionada do projeto define `REQUIRE_RATE_LIMIT = "true"`. Portanto, se o Worker for publicado sem o binding `API_RATE_LIMITER`, chamadas válidas a `/api/chat` serão bloqueadas com HTTP 503 antes de chamar o Gemini. `/health` permanece disponível para diagnóstico. Essa proteção evita que a API gere consumo pago enquanto o limitador estiver ausente.
+
+
 
 Na raiz do repositório, com Wrangler autenticado na conta correta:
 
