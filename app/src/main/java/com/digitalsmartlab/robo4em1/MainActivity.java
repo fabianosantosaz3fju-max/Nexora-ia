@@ -268,13 +268,13 @@ public class MainActivity extends Activity {
         Button launch = button("▶  LIGAR AS IAs E CRIAR PRODUTO");
         root.addView(launch,new LinearLayout.LayoutParams(-1,58));
         launch.setOnClickListener(v -> startWorkflow(launch, false));
-        Button resume = button("↻  CONTINUAR PROJETO INTERROMPIDO");
+        Button resume = button(savedNextAgent.isEmpty() ? "↻  CONTINUAR PROJETO INTERROMPIDO" : "↻  CONTINUAR A PARTIR DE " + savedNextAgent.toUpperCase());
         boolean canResume = !savedTopic.trim().isEmpty() && (savedWorkflowLog.contains("Falha na etapa") || projectPrefs.getBoolean("workflow_in_progress", false));
         resume.setEnabled(canResume && !workflowRunning);
         space(root,8); root.addView(resume,new LinearLayout.LayoutParams(-1,50));
         resume.setOnClickListener(v -> startWorkflow(launch, true));
         space(root,14);
-        workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);
+        workflowStatus = text(workflowRunning ? "Operação em andamento..." : (savedWorkflowLog.isEmpty() ? "Aguardando sua solicitação." : "Último projeto salvo neste aparelho."),13,green,true);\n        if (!workflowRunning && !savedNextAgent.isEmpty()) workflowStatus.setText("Retomada disponível • próxima etapa: " + savedNextAgent);
         root.addView(workflowStatus);
         workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
@@ -679,7 +679,7 @@ public class MainActivity extends Activity {
                 }
                 currentProjectId = projectId;
                 projectPrefs.edit().putString("current_project_id", projectId).apply();
-                savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
+                savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;\n                savedNextAgent = item.optString("nextAgent", "");
                 productReviewed = item.optBoolean("reviewed", false);
                 String agentResultsJson = item.optString("agentResults", "{}");
                 String marketingSaved = item.optString("marketingResult", "");
