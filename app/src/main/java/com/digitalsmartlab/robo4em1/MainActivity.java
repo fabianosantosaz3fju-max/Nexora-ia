@@ -365,7 +365,7 @@ public class MainActivity extends Activity {
         pendingTextExport = value;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/plain");
+        intent.setType(filename != null && filename.toLowerCase(java.util.Locale.ROOT).endsWith(".csv") ? "text/csv" : "text/plain");
         intent.putExtra(Intent.EXTRA_TITLE, filename);
         startActivityForResult(intent, REQUEST_CREATE_TEXT);
     }
