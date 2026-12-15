@@ -866,11 +866,39 @@ public class MainActivity extends Activity {
         }
         root.addView(text("ACOMPANHAMENTO", 13, purple, true));
         root.addView(text(leads.length() + " cadastrados  •  " + active + " em andamento  •  " + customers + " clientes", 12, muted, false));
+        space(root, 10);
+        EditText leadSearch = edit("Buscar por nome, e-mail, telefone ou interesse", 1);
+        leadSearch.setText(projectPrefs.getString("leads_filter_query", ""));
+        root.addView(leadSearch, new LinearLayout.LayoutParams(-1, -2));
+        String[] stageOptions = {"Todos", "Novo", "Contato iniciado", "Interessado", "Cliente", "Perdido"};
+        String selectedStage = projectPrefs.getString("leads_filter_stage", "Todos");
+        Button stageFilter = button("ETAPA: " + selectedStage.toUpperCase(java.util.Locale.ROOT));
+        root.addView(stageFilter, new LinearLayout.LayoutParams(-1, 42));
+        stageFilter.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Filtrar por etapa")
+            .setItems(stageOptions, (dialog, which) -> {
+                projectPrefs.edit().putString("leads_filter_stage", stageOptions[which]).apply();
+                showPage("Clientes");
+            }).show());
+        Button applyFilter = button("APLICAR BUSCA");
+        root.addView(applyFilter, new LinearLayout.LayoutParams(-1, 42));
+        applyFilter.setOnClickListener(v -> {
+            projectPrefs.edit().putString("leads_filter_query", leadSearch.getText().toString().trim()).apply();
+            showPage("Clientes");
+        });
+        Button clearFilter = button("LIMPAR FILTROS");
+        root.addView(clearFilter, new LinearLayout.LayoutParams(-1, 38));
+        clearFilter.setOnClickListener(v -> {
+            projectPrefs.edit().putString("leads_filter_query", "").putString("leads_filter_stage", "Todos").apply();
+            showPage("Clientes");
+        });
         space(root, 8);
         if (leads.length() == 0) {
             root.addView(text("Ainda não há interessados cadastrados. Adicione um contato recebido por seus canais de divulgação.", 12, muted, false));
             return;
         }
+        String filterQuery = projectPrefs.getString("leads_filter_query", "").trim().toLowerCase(java.util.Locale.ROOT);
+        String filterStage = projectPrefs.getString("leads_filter_stage", "Todos");
+        int visibleLeads = 0;
         for (int i = leads.length() - 1; i >= 0; i--) {
             JSONObject lead = leads.optJSONObject(i);
             if (lead == null) continue;
@@ -881,6 +909,10 @@ public class MainActivity extends Activity {
             final String interest = lead.optString("interest");
             final String created = lead.optString("created");
             final String stage = lead.optString("stage", "Novo");
+            String searchable = (name + " " + email + " " + phone + " " + interest).toLowerCase(java.util.Locale.ROOT);
+            if (!filterQuery.isEmpty() && !searchable.contains(filterQuery)) continue;
+            if (!"Todos".equals(filterStage) && !filterStage.equals(stage)) continue;
+            visibleLeads++;
             LinearLayout card = column(); card.setPadding(13, 11, 13, 11); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2); cp.bottomMargin = 8; root.addView(card, cp);
             card.addView(text(name, 15, white, true));
@@ -914,6 +946,11 @@ public class MainActivity extends Activity {
                 .setTitle("Excluir interessado?").setMessage("O cadastro será removido deste aparelho.")
                 .setNegativeButton("CANCELAR", (d, w) -> d.dismiss())
                 .setPositiveButton("EXCLUIR", (d, w) -> deleteLead(id)).show());
+        }
+        if (visibleLeads == 0) {
+            root.addView(text("Nenhum cadastro corresponde aos filtros selecionados.", 12, muted, false));
+        } else {
+            root.addView(text(visibleLeads + " contato(s) exibido(s).", 11, muted, false));
         }
     }
 
