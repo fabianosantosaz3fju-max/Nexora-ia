@@ -111,3 +111,39 @@ A rota passou a tratar somente `PAYMENT.CAPTURE.COMPLETED` para compras únicas 
 Outros tipos de evento (incluindo estornos e assinaturas) são marcados como ignorados; não alteram permissões. Eventos cuja execução falha são marcados como falha para permitir nova tentativa quando o PayPal repetir a entrega.
 
 **Escopo deliberadamente limitado:** este fluxo não implementa checkout, criação de pedidos pelo aplicativo, autenticação de comprador, assinatura recorrente, estorno automático nem teste real Sandbox. A rota só libera a permissão para uma ordem já existente e associada no D1, com valor e moeda previamente definidos no servidor. A moeda aceita nesta etapa é USD, com duas casas decimais. Não ativar Live.
+
+
+## Checkout inicial no Worker
+
+A rota `POST /api/paypal/orders` foi adicionada para compra única em USD. Ela:
+
+- Não aceita preço, moeda, valor ou `buyer_id` enviados pelo aplicativo.
+- Usa `PAYMENT_PRODUCT_CODE`, `PAYMENT_AMOUNT_MINOR` e `PAYMENT_CURRENCY` definidos no servidor.
+- Exige um `buyerToken` aleatório de 256 bits (64 caracteres hexadecimais); persiste somente o SHA-256 desse token como identidade anônima do comprador.
+- Cria primeiro o pedido local no D1 e depois cria a ordem no PayPal Checkout.
+- Envia o ID local como referência/custom ID e `PayPal-Request-Id` para ajudar na idempotência de criação.
+- Só retorna o link `approve` se o PayPal o devolver em HTTPS no domínio oficial do ambiente selecionado.
+
+### Configuração de Sandbox necessária
+
+Worker vars:
+- `PAYPAL_ENV=sandbox`
+- `PAYMENT_PRODUCT_CODE`: código interno fixo do produto.
+- `PAYMENT_AMOUNT_MINOR`: preço aprovado pelo responsável, em centavos de USD (inteiro positivo).
+- `PAYMENT_CURRENCY=USD`
+- `PAYPAL_RETURN_URL`: URL HTTPS de retorno controlada pelo projeto.
+- `PAYPAL_CANCEL_URL`: URL HTTPS de cancelamento controlada pelo projeto.
+
+Worker Secrets:
+- `PAYPAL_CLIENT_ID`
+- `PAYPAL_CLIENT_SECRET`
+
+Continuam necessários `PAYPAL_WEBHOOK_ID` e binding D1 `PAYMENTS_DB` para confirmação via webhook. Não cadastrar Live nem criar preço sem aprovação explícita.
+
+### Limites e segurança ainda pendentes
+
+- O `buyerToken` é uma credencial anônima de posse, não uma conta verificada. O aplicativo deverá gerá-lo com fonte criptográfica segura e guardá-lo em armazenamento privado; nunca enviá-lo a logs, analytics ou suporte. Perda do token significa perda da identidade de acesso.
+- Ainda não existe autenticação de conta, recuperação de identidade, endpoint de consulta de acesso, captura síncrona após retorno, cancelamento nem tela Android de checkout.
+- A tela de retorno não pode conceder acesso. A confirmação confiável permanece no webhook verificado.
+- É necessário implementar limite de frequência específico para criação de ordens, além do rate limit geral de IA.
+- A configuração acima está documentada, mas não foi aplicada no Cloudflare. Nenhuma compra real/Sandbox foi executada nesta etapa.
