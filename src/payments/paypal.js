@@ -117,3 +117,66 @@ export async function getPayPalCapture(env, captureId, fetchImpl = fetch) {
   }
   return capture;
 }
+
+
+/**
+ * Creates a PayPal Checkout order on the server. The local order ID is
+ * attached as reference/custom ID so later capture verification can reconcile it.
+ */
+export async function createPayPalCheckoutOrder(env, order, fetchImpl = fetch) {
+  const base = paypalBase(env);
+  const token = await getPayPalAccessToken(env, fetchImpl);
+  const localOrderId = required(order?.localOrderId, "localOrderId");
+  const amountMinor = order?.amountMinor;
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    throw new TypeError("amountMinor inválido.");
+  }
+  const currency = required(order?.currency, "currency").toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new TypeError("currency inválida.");
+  const returnUrl = required(env?.PAYPAL_RETURN_URL, "PAYPAL_RETURN_URL");
+  const cancelUrl = required(env?.PAYPAL_CANCEL_URL, "PAYPAL_CANCEL_URL");
+  for (const value of [returnUrl, cancelUrl]) {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:") throw new TypeError("URLs de retorno PayPal devem usar HTTPS.");
+  }
+  const amount = (amountMinor / 100).toFixed(2);
+  const response = await fetchImpl(`${base}/v2/checkout/orders`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    },
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({
+      intent: "CAPTURE",
+      purchase_units: [{
+        reference_id: localOrderId,
+        custom_id: localOrderId,
+        invoice_id: localOrderId,
+        amount: { currency_code: currency, value: amount }
+      }],
+      application_context: {
+        user_action: "PAY_NOW",
+        return_url: returnUrl,
+        cancel_url: cancelUrl
+      }
+    })
+  });
+  if (!response.ok) throw new Error(`Criação de ordem PayPal falhou (HTTP ${response.status}).`);
+  const data = await response.json();
+  const approvalUrl = Array.isArray(data?.links)
+    ? data.links.find(link => link?.rel === "approve" && typeof link.href === "string")?.href
+    : null;
+  if (typeof data?.id !== "string" || !data.id || !approvalUrl) {
+    throw new Error("PayPal não retornou ID e link de aprovação válidos.");
+  }
+  const parsedApproval = new URL(approvalUrl);
+  const allowedHost = env.PAYPAL_ENV === "sandbox"
+    ? "www.sandbox.paypal.com"
+    : "www.paypal.com";
+  if (parsedApproval.protocol !== "https:" || parsedApproval.hostname !== allowedHost) {
+    throw new Error("PayPal retornou um link de aprovação inesperado.");
+  }
+  return { id: data.id, approvalUrl };
+}
