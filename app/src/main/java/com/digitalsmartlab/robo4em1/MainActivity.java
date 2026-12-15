@@ -1019,18 +1019,40 @@ public class MainActivity extends Activity {
         HttpURLConnection c=null;
         try {
             c=(HttpURLConnection)new URL(BACKEND_URL).openConnection();
-            c.setRequestMethod("POST"); c.setConnectTimeout(20000); c.setReadTimeout(90000); c.setDoOutput(true);
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(90000);
+            c.setDoOutput(true);
             c.setRequestProperty("Content-Type","application/json; charset=utf-8");
-            JSONObject payload=new JSONObject(); payload.put("agent",agent); payload.put("message",message);
-            try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
+            c.setRequestProperty("Accept","application/json");
+            JSONObject payload=new JSONObject();
+            payload.put("agent",agent);
+            payload.put("message",message);
+            try(OutputStream out=c.getOutputStream()){
+                out.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
             int status=c.getResponseCode();
-            InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+            InputStream stream=(status>=200&&status<300)?c.getInputStream():c.getErrorStream();
+            if(stream==null) throw new Exception("Servidor respondeu sem conteúdo (HTTP "+status+").");
             StringBuilder raw=new StringBuilder();
-            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            JSONObject data=new JSONObject(raw.toString());
-            if(!data.optBoolean("ok")) throw new Exception(data.optString("error","Falha na IA")+" (HTTP "+status+")");
-            return data.optString("answer","A IA não retornou texto.");
-        } finally { if(c!=null)c.disconnect(); }
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                String line;
+                while((line=reader.readLine())!=null) raw.append(line);
+            }
+            if(raw.length()==0) throw new Exception("Resposta vazia do servidor (HTTP "+status+").");
+            JSONObject data;
+            try { data=new JSONObject(raw.toString()); }
+            catch(Exception parseError) { throw new Exception("Resposta inválida do servidor (HTTP "+status+")."); }
+            if(status<200||status>=300||!data.optBoolean("ok")) {
+                String detail=data.optString("error","Falha na IA");
+                throw new Exception(detail+" (HTTP "+status+")");
+            }
+            String answer=data.optString("answer","").trim();
+            if(answer.isEmpty()) throw new Exception("A IA retornou uma resposta vazia. Tente novamente.");
+            return answer;
+        } finally {
+            if(c!=null)c.disconnect();
+        }
     }
     @Override protected void onDestroy(){network.shutdownNow();super.onDestroy();}
 }
