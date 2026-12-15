@@ -121,7 +121,7 @@ export async function attachPayPalOrderId(db, localOrderId, paypalOrderId) {
  * Subscription purchases are deliberately excluded until lifecycle handling exists.
  */
 export async function completeVerifiedOneTimeOrder(db, payment) {
-  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") throw new TypeError("Binding D1 com suporte a batch indisponível.");
   const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
   const captureId = requiredText(payment?.captureId, "captureId", 200);
   const amountMinor = payment?.amountMinor;
@@ -131,7 +131,7 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
   const currency = requiredText(payment?.currency, "currency", 3).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new TypeError("currency inválida.");
 
-  const completed = await db.prepare(
+  const completed = db.prepare(
     `UPDATE payment_orders
         SET paypal_capture_id = ?,
             status = 'completed',
@@ -143,11 +143,11 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
         AND amount_minor = ?
         AND currency = ?
         AND paypal_capture_id IS NULL`
-  ).bind(captureId, paypalOrderId, amountMinor, currency).run();
+  ).bind(captureId, paypalOrderId, amountMinor, currency);
 
-  // Also retries entitlement creation if the order was completed previously
-  // but the process stopped before the entitlement insert.
-  const entitlement = await db.prepare(
+  // D1 batch is transactional: order completion and entitlement insertion
+  // either commit together or roll back together.
+  const entitlement = db.prepare(
     `INSERT OR IGNORE INTO access_entitlements
       (id, buyer_id, product_code, source_order_id, status, starts_at)
      SELECT ?, buyer_id, product_code, id, 'active',
@@ -165,54 +165,30 @@ export async function completeVerifiedOneTimeOrder(db, payment) {
     captureId,
     amountMinor,
     currency
-  ).run();
+  );
 
-  return {
-    orderCompleted: Number(completed?.meta?.changes || 0) === 1,
-    entitlementCreated: Number(entitlement?.meta?.changes || 0) === 1
-  };
-}
+  const results = await db.batch([completed, entitlement]);
+
 
 
 /**
- * Revokes a one-time purchase entitlement after the Worker independently
- * verifies a completed PayPal refund. Use D1 batch so order and access state
- * change atomically. Never call from client-provided refund claims.
+ * Looks up active access for an authenticated buyer and a server-selected
+ * product code. The caller must derive buyerId from verified authentication,
+ * never from an untrusted client field.
  */
-export async function revokeVerifiedOneTimeRefund(db, payment) {
-  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
-    throw new TypeError("Binding D1 com suporte a batch indisponível.");
-  }
-  const paypalOrderId = requiredText(payment?.paypalOrderId, "paypalOrderId", 200);
-  const captureId = requiredText(payment?.captureId, "captureId", 200);
-
-  const markRefunded = db.prepare(
-    `UPDATE payment_orders
-        SET status = 'refunded',
-            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-      WHERE paypal_order_id = ?
-        AND paypal_capture_id = ?
-        AND status = 'completed'
-        AND purchase_type = 'one_time'`
-  ).bind(paypalOrderId, captureId);
-
-  const revokeAccess = db.prepare(
-    `UPDATE access_entitlements
-        SET status = 'revoked'
-      WHERE source_order_id = (
-        SELECT id FROM payment_orders
-         WHERE paypal_order_id = ?
-           AND paypal_capture_id = ?
-           AND status = 'refunded'
-           AND purchase_type = 'one_time'
-         LIMIT 1
-      )
-        AND status = 'active'`
-  ).bind(paypalOrderId, captureId);
-
-  const results = await db.batch([markRefunded, revokeAccess]);
-  return {
-    orderRefunded: Number(results?.[0]?.meta?.changes || 0) === 1,
-    entitlementRevoked: Number(results?.[1]?.meta?.changes || 0) === 1
-  };
+export async function findActiveEntitlement(db, buyerId, productCode) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Binding D1 indisponível.");
+  const buyer = requiredText(buyerId, "buyerId", 200);
+  const product = requiredText(productCode, "productCode", 100);
+  return db.prepare(
+    `SELECT id, buyer_id, product_code, source_order_id, status, starts_at, ends_at
+       FROM access_entitlements
+      WHERE buyer_id = ?
+        AND product_code = ?
+        AND status = 'active'
+        AND starts_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        AND (ends_at IS NULL OR ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ORDER BY starts_at DESC
+      LIMIT 1`
+  ).bind(buyer, product).first();
 }
