@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private String savedTopic = "";
     private String savedWorkflowLog = "";
     private String savedProductContent = "";
+    private boolean productReviewed = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,6 +69,7 @@ public class MainActivity extends Activity {
         savedTopic = projectPrefs.getString("saved_topic", "");
         savedWorkflowLog = projectPrefs.getString("saved_workflow_log", "");
         savedProductContent = projectPrefs.getString("saved_product_content", "");
+        productReviewed = projectPrefs.getBoolean("product_reviewed", false);
         lastAnswer = projectPrefs.getString("last_answer", savedWorkflowLog);
         showPage("Início");
     }
@@ -266,6 +268,17 @@ public class MainActivity extends Activity {
         workflowLog = text(savedWorkflowLog.isEmpty() ? "Quando iniciar, você verá as etapas da Criadora, Vendedora, Marketing e Cérebro aqui." : savedWorkflowLog,12,white,false);
         workflowLog.setPadding(12,12,12,12); workflowLog.setBackground(shape(panel,14)); root.addView(workflowLog);
         space(root,12);
+        TextView reviewStatus = text(productReviewed ? "✓ Conteúdo revisado por você." : "Revisão pendente: confira o material antes de publicar.",12,productReviewed ? green : muted,true);
+        root.addView(reviewStatus);
+        Button reviewButton = button(productReviewed ? "DESMARCAR COMO REVISADO" : "✓  MARCAR CONTEÚDO COMO REVISADO");
+        reviewButton.setEnabled(!savedProductContent.trim().isEmpty() && !workflowRunning);
+        space(root,8); root.addView(reviewButton,new LinearLayout.LayoutParams(-1,48));
+        reviewButton.setOnClickListener(v -> {
+            productReviewed = !productReviewed;
+            projectPrefs.edit().putBoolean("product_reviewed", productReviewed).apply();
+            updateLatestProjectReview();
+            showPage("Produto");
+        });
         exportPdfButton = button("📄  EXPORTAR PROJETO EM PDF");
         exportPdfButton.setEnabled(!savedWorkflowLog.isEmpty());
         space(root,10); root.addView(exportPdfButton,new LinearLayout.LayoutParams(-1,54));
@@ -369,7 +382,7 @@ public class MainActivity extends Activity {
             meta.setTextSize(10f);
             String createdLabel = "Edição inicial  •  " + new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(new java.util.Date());
             coverCanvas.drawText(createdLabel, margin, coverY + 91, meta);
-            coverCanvas.drawText("MATERIAL PARA REVISÃO", margin, pageHeight - 102, section);
+            coverCanvas.drawText(productReviewed ? "CONTEÚDO REVISADO PELO USUÁRIO" : "RASCUNHO • REVISÃO PENDENTE", margin, pageHeight - 102, section);
             coverCanvas.drawText("Revise o conteúdo e valide as informações antes de publicar.", margin, pageHeight - 82, footer);
             coverCanvas.drawText("Digital Smart Lab • Robô 4 em 1", margin, pageHeight - 60, footer);
             document.finishPage(cover);
@@ -499,12 +512,14 @@ public class MainActivity extends Activity {
             LinearLayout card = column(); card.setPadding(14, 12, 14, 12); card.setBackground(shape(panel, 14));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = 9; root.addView(card, params);
             card.addView(text(topic, 15, white, true));
-            card.addView(text(created + "  •  " + projectStatus + "  •  Toque para abrir", 11, muted, false));
+            String reviewLabel = item.optBoolean("reviewed", false) ? "Revisado" : "Revisão pendente";
+            card.addView(text(created + "  •  " + projectStatus + "  •  " + reviewLabel + "  •  Toque para abrir", 11, muted, false));
             Button open = button("ABRIR PROJETO");
             card.addView(open, new LinearLayout.LayoutParams(-1, 46));
             open.setOnClickListener(v -> {
                 savedTopic = topic; savedWorkflowLog = log; savedProductContent = productContent; lastAnswer = log;
-                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putString("saved_agent_results", item.optString("agentResults", "{}")).apply();
+                productReviewed = item.optBoolean("reviewed", false);
+                projectPrefs.edit().putString("saved_topic", topic).putString("saved_workflow_log", log).putString("last_answer", log).putString("saved_product_content", productContent).putBoolean("product_reviewed", productReviewed).putString("saved_agent_results", item.optString("agentResults", "{}")).apply();
                 showPage("Produto");
             });
             Button remove = button("EXCLUIR");
@@ -537,6 +552,20 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Não foi possível excluir o projeto.", Toast.LENGTH_SHORT).show();
         }
     }
+    private void updateLatestProjectReview() {
+        try {
+            JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
+            for (int i = projects.length() - 1; i >= 0; i--) {
+                JSONObject item = projects.optJSONObject(i);
+                if (item != null && savedTopic.equals(item.optString("topic"))) {
+                    item.put("reviewed", productReviewed);
+                    projects.put(i, item);
+                    projectPrefs.edit().putString("projects_json", projects.toString()).apply();
+                    return;
+                }
+            }
+        } catch (Exception ignored) { }
+    }
     private void saveCompletedProject(String topic, String log) {
         try {
             JSONArray projects = new JSONArray(projectPrefs.getString("projects_json", "[]"));
@@ -545,6 +574,7 @@ public class MainActivity extends Activity {
             item.put("topic", topic); item.put("log", log); item.put("productContent", savedProductContent == null ? "" : savedProductContent);
             item.put("agentResults", projectPrefs.getString("saved_agent_results", "{}"));
             item.put("status", log.contains("Falha na etapa") ? "Parcial — revisar" : "Concluído");
+            item.put("reviewed", productReviewed);
             item.put("created", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(new java.util.Date()));
             projects.put(item);
             while (projects.length() > 30) projects.remove(0);
@@ -593,7 +623,8 @@ public class MainActivity extends Activity {
         if (!resume) {
             savedWorkflowLog="Solicitação: "+topic+"\n\nPreparando a sequência de trabalho...";
             savedProductContent="";
-            projectPrefs.edit().remove("saved_product_content").putString("saved_agent_results","{}").apply();
+            productReviewed=false;
+            projectPrefs.edit().remove("saved_product_content").putBoolean("product_reviewed", false).putString("saved_agent_results","{}").apply();
         }
         projectPrefs.edit().putString("saved_topic",savedTopic).putString("saved_workflow_log",savedWorkflowLog).apply();
         launch.setEnabled(false); launch.setText("OPERAÇÃO EM ANDAMENTO...");
