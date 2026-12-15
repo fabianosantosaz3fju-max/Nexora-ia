@@ -23,7 +23,7 @@ const AGENTS = {
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400"
 };
 
@@ -184,6 +184,22 @@ export default {
       const auth = request.headers.get("authorization") || "";
       const tokenMatch = /^Bearer ([a-f0-9]{64})$/i.exec(auth);
       if (!tokenMatch) return json({ ok: false, error: "Credencial de acesso inválida." }, 401);
+      if (!env.API_RATE_LIMITER || typeof env.API_RATE_LIMITER.limit !== "function") {
+        return json({ ok: false, error: "Proteção de consulta de acesso ainda não foi configurada." }, 503);
+      }
+      const accessIp = request.headers.get("CF-Connecting-IP");
+      if (!accessIp) return json({ ok: false, error: "Não foi possível validar a origem da solicitação." }, 503);
+      try {
+        const { success } = await env.API_RATE_LIMITER.limit({ key: `access:${accessIp}` });
+        if (!success) {
+          const limited = json({ ok: false, error: "Muitas consultas. Aguarde e tente novamente." }, 429);
+          const headers = new Headers(limited.headers);
+          headers.set("Retry-After", "60");
+          return new Response(limited.body, { status: 429, headers });
+        }
+      } catch {
+        return json({ ok: false, error: "Proteção temporariamente indisponível." }, 503);
+      }
 
       const contentType = request.headers.get("content-type") || "";
       if (!contentType.toLowerCase().includes("application/json")) {
